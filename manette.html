@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Racer Laser · Diagnostic manette</title>
+<style>
+body{color:#eaf1f8;background:#10171e;font:16px system-ui;max-width:900px;margin:32px auto;padding:0 20px}
+h1{font-size:26px}p{color:#b9c9d6;line-height:1.5}button,a{color:inherit}button{padding:10px 18px;background:#244153;border:1px solid #6c9ab4;border-radius:8px;font:inherit}
+section{padding:20px;border:1px solid #3c5264;border-radius:10px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.reading{padding:8px;border:1px solid #304554;border-radius:6px}output{float:right;font-variant-numeric:tabular-nums}progress{width:100%;accent-color:#75e1b5}
+.on{background:#1b614d}#status{font-weight:bold;color:#9be7c1}.note{border-left:3px solid #f1c96b;padding-left:14px}
+</style>
+<h1>Diagnostic Xbox One</h1>
+<p>Lecture directe de la Gamepad API. Allume la manette, garde cet onglet actif puis appuie sur un bouton de la manette.</p>
+<button id="activate">Activer le diagnostic</button>
+<p id="status" role="status">En attente d’une manette.</p>
+<p id="context"></p>
+<div id="devices"></div>
+<p class="note">Cet écran affiche uniquement les entrées matérielles. Les assignations Classic et Racing du jeu Xbox restent à vérifier à partir de leurs schémas officiels. Aucune commande de jeu n’est envoyée par cet écran.</p>
+<p><a href="/">Retour à Racer Laser</a> · <a href="https://www.w3.org/TR/gamepad/#remapping">Mapping matériel W3C</a> · <a href="https://support.aspyr.com/hc/en-us/articles/360051147992-Star-Wars-Episode-I-Racer-Xbox-FAQ">FAQ Xbox Aspyr</a></p>
+<script type="module">
+import {GamepadReader,STANDARD_BUTTONS,STANDARD_AXES} from './gamepad-reader.js';
+const reader=new GamepadReader(),host=document.getElementById('devices'),status=document.getElementById('status');
+let signature='',panels=[];
+function build(pads){
+ host.replaceChildren();panels=[];
+ for(const p of pads){
+  const section=document.createElement('section'),title=document.createElement('h2'),about=document.createElement('p');
+  title.textContent=p.id;about.textContent='Index '+p.index+' · mapping '+(p.mapping||'non standard')+' · '+p.axes.length+' axes · '+p.buttons.length+' boutons';
+  const axes=document.createElement('div'),buttons=document.createElement('div');axes.className=buttons.className='grid';const rows=[];
+  for(const [kind,values,labels,parent] of [['axis',p.axes,STANDARD_AXES,axes],['button',p.buttons,STANDARD_BUTTONS,buttons]]){
+   values.forEach((v,i)=>{const box=document.createElement('div'),label=document.createElement('span'),out=document.createElement('output'),bar=document.createElement('progress');
+    box.className='reading';label.textContent=(p.mapping==='standard'?labels[i]:null)||kind+' '+i;bar.max=1;box.append(label,out,bar);parent.append(box);rows.push({kind,i,box,out,bar});});
+  }
+  section.append(title,about,axes,buttons);host.append(section);panels.push(rows);
+ }
+}
+function poll(){
+ document.getElementById('context').textContent='Gamepad API : '+(typeof navigator.getGamepads==='function'?'disponible':'absente')+' · contexte sécurisé : '+window.isSecureContext+' · onglet actif : '+document.hasFocus()+' · autorisé : '+(document.permissionsPolicy?.allowsFeature('gamepad')??document.featurePolicy?.allowsFeature('gamepad')??'inconnu');
+ const pads=reader.read(),key=pads.map(p=>p.index+'/'+p.id+'/'+p.mapping).join('|');if(key!==signature){signature=key;build(pads);}
+ status.textContent=pads.length?pads.length+' manette(s) détectée(s) · lecture analogique active':reader.error||'Aucune manette exposée par le navigateur. Appuie sur un bouton de la manette.';
+ pads.forEach((p,k)=>panels[k]?.forEach(r=>{const b=r.kind==='button'?p.buttons[r.i]:null,v=b?b.value:p.axes[r.i];r.out.textContent=v.toFixed(3);r.bar.value=r.kind==='axis'?(v+1)/2:v;r.box.classList.toggle('on',b?b.pressed:Math.abs(v)>.12);}));
+ requestAnimationFrame(poll);
+}
+document.getElementById('activate').onclick=()=>{reader.read();document.getElementById('activate').disabled=true;};
+window.addEventListener('gamepadconnected',()=>{signature='';});poll();
+</script></html>

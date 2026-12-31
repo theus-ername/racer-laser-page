@@ -26,6 +26,7 @@ button.main { background:var(--accent); color:#1a1206; border-color:var(--accent
 .keys { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; font-size:13px; } .keys dt { color:var(--ink); } .keys dd { margin:0; color:var(--dim); }
 main { position:relative; min-width:0; } canvas { position:absolute; inset:0; width:100%; height:100%; display:block; } canvas[hidden] { display:none; }
 #tube { inset:auto 18px 18px auto; width:min(32%,300px); height:auto; aspect-ratio:169/210; border:1px solid var(--line); border-radius:14px; }
+#laser-preview.coin { inset:24% auto auto 18px; width:min(26%,340px); height:auto; aspect-ratio:4/3; border:1px solid var(--line); border-radius:8px; }
 #hud { position:absolute; inset:0; pointer-events:none; } #hud[hidden] { display:none; } #hud svg { width:100%; height:100%; display:block; }
 body.racing { grid-template-columns:minmax(0,1fr); } body.racing aside { display:none; } #resume { display:none; } body:not(.racing) #resume.on { display:block; }
 details { border-top:1px solid var(--line); padding-top:12px; } summary { cursor:pointer; font-weight:600; } details > * + * { margin-top:8px; } details p { font-size:13px; } aside { gap:14px; }
@@ -78,27 +79,8 @@ body.racing main { grid-column:1; }
     <div class="row" style="margin-top:8px"><button id="quit" hidden>Quitter le jeu</button></div>
   </section>
   <section>
-    <h2>Course</h2>
-    <h2>Sortie laser · Helios</h2>
-<label>Rendu allégé pour le laser (500 points) <input id="laser-leger" type="checkbox"></label>
-<p>Décoché : tout le détail, pour l'écran, sosci et le Vectrex. Il s'allège tout seul quand Pont Helios est connecté.</p>
-<div class="laser-seul" hidden>
-<label>Points par balayage <input id="laser-points" type="number" min="64" max="4095" value="500"></label>
-<label>Balayages/s <input id="laser-hz" type="number" min="0.1" max="240" step="any" value="40"></label>
-<label>Débit en kpps <input id="laser-kpps" type="number" min="1" max="65.5" step="any" value="20"></label>
-<label class="road-spacing">Espacement des traverses · unités du jeu <span><input id="laser-road-spacing" type="range" min="50" max="1000" step="10" value="200"><output id="laser-road-spacing-value">200</output></span></label>
-<label>Trajet pour vrais miroirs (laser) <input id="laser-miroirs" type="checkbox" checked></label>
-<label>Décor · entrée du prochain passage <input id="laser-porte" type="checkbox" checked></label>
-<label>Décor · ligne de crête (essai) <input id="laser-crete" type="checkbox"></label>
-<label>Décor · relief du terrain (essai) <input id="laser-relief" type="checkbox" checked></label>
-<label>Source laser <select id="laser-source"><option value="roadpods" selected>Route praticable et pods</option><option value="scene">Pod et décor</option><option value="decor">Décor seul</option></select></label><label>Mouvement XY <select id="laser-motion"><option value="line">Continu</option><option value="hold">Par paliers</option></select></label><label>Tracé <select id="laser-view"><option value="scene">Banc vectoriel</option><option value="signal">Flux XYRVB · traits</option><option value="points">Flux XYRVB · points</option></select></label>
-</div>
-<div class="row laser-seul" hidden><button id="laser-preset">1 000 pts · 20 Hz</button><button id="laser-fast">500 pts · 40 Hz</button></div>
-<div class="row"><button id="laser20">Connecter à Pont Helios</button></div>
-<div class="row" style="margin-top:6px"><button id="laser-audio" title="Les mêmes points en son, X Y rouge vert bleu sur BlackHole 16ch, pour un oscilloscope">Sortie audio (oscilloscope)</button></div>
-<p id="laser-budget" class="laser-seul" aria-live="polite" hidden></p>
-<p id="laser-status" role="status">Sortie arrêtée</p>
-<label>Circuit <select id="track"></select></label>
+    <h2 style="margin-top:14px">Course</h2>
+    <label>Circuit <select id="track"></select></label>
     <label>Pod <select id="hull"><option value="0">1</option></select></label>
     <label>Concurrents <select id="racers"><option>1</option><option>2</option><option>4</option><option>8</option><option selected>12</option></select></label>
     <label>Rivaux <select id="rivals"><option value="0">Faciles</option><option value="1" selected>Comme dans le jeu</option><option value="2">Rapides</option><option value="3">Kamikazes</option></select></label>
@@ -125,26 +107,92 @@ body.racing main { grid-column:1; }
       <p>Salle <strong id="roomcode"></strong></p>
       <p id="roomlink"></p>
       <label>Mon pod <select id="mypod"></select></label>
+      <p>Mon rendu : <span id="monrendu"></span>. Réglages dans « Image et sorties ».</p>
       <ul id="people"></ul>
       <p id="plan"></p>
       <p id="roomstate" role="status"></p>
       <div class="row" style="margin-top:8px"><button id="launch" class="main" hidden>Lancer la course</button><button id="copy">Copier le lien</button><button id="leave">Quitter</button></div>
     </div>
   </details>
+  <details id="image-panel" open>
+    <summary>Image et sorties</summary>
+    <label>Profil sur cet ordinateur <select id="profil"></select></label>
+    <p id="profil-texte"></p>
+    <label>Dessin à l’écran <select id="style"><option value="vecteur">HTML · vectoriel complet</option><option value="polygones">Polygones</option><option value="plan">Plan</option></select></label>
+    <div id="helios-options" hidden>
+    <div class="row" style="margin:8px 0"><button id="laser20">Connecter à Pont Helios</button></div>
+    <p id="laser-status" role="status">Sortie arrêtée</p>
+    <label class="vignette-seule" hidden>Vignette : ce que trace le laser <input id="laser-vignette" type="checkbox"></label>
+    <label class="apercu-seul" hidden>Aperçu <select id="laser-view"><option value="signal" selected>Le faisceau, en traits</option><option value="points">Le faisceau, point par point</option><option value="scene">Le dessin, avant les 500 points</option></select></label>
+    <details class="laser-seul" hidden>
+      <summary>Réglages du laser</summary>
+<label>Points par balayage <input id="laser-points" type="number" min="64" max="4095" value="500"></label>
+<label>Balayages/s <input id="laser-hz" type="number" min="0.1" max="240" step="any" value="40"></label>
+<label>Débit en kpps <input id="laser-kpps" type="number" min="1" max="65.5" step="any" value="20"></label>
+<div class="row"><button id="laser-preset">1 000 pts · 20 Hz</button><button id="laser-fast">500 pts · 40 Hz</button></div>
+<label class="road-spacing">Espacement des traverses · unités du jeu <span><input id="laser-road-spacing" type="range" min="50" max="1000" step="10" value="200"><output id="laser-road-spacing-value">200</output></span></label>
+<label>Trajet pour vrais miroirs (laser) <input id="laser-miroirs" type="checkbox" checked></label>
+<label>Décor · entrée du prochain passage <input id="laser-porte" type="checkbox" checked></label>
+<label>Décor · ligne de crête (essai) <input id="laser-crete" type="checkbox"></label>
+<label>Décor · relief du terrain (essai) <input id="laser-relief" type="checkbox" checked></label>
+<label>Source laser <select id="laser-source"><option value="roadpods" selected>Route praticable et pods</option><option value="scene">Pod et décor</option><option value="decor">Décor seul</option></select></label><label>Mouvement XY <select id="laser-motion"><option value="line">Continu</option><option value="hold">Par paliers</option></select></label>
+<div class="row" style="margin-top:6px"><button id="laser-audio" title="Les mêmes points en son, X Y rouge vert bleu sur BlackHole 16ch, pour un oscilloscope">Signal laser en audio XYRVB</button></div>
+<p id="laser-budget" aria-live="polite"></p>
+    </details>
+    </div>
+  <details id="scope-options" hidden>
+    <summary>sosci et oscilloscope</summary>
+    <label>Aperçu <input type="checkbox" id="scope"></label>
+    <label>Avec l'interface <input type="checkbox" id="scopehud" checked></label>
+    <label>Canaux <select id="scopemode"><option value="">X Y R V B, 5 canaux</option><option value="mono">X Y + intensité monochrome</option></select></label>
+    <label>Taille <input type="range" id="scopesize" min="20" max="98" value="96"></label>
+    <label>Sortie <select id="scopeout"><option value="">BlackHole 16ch</option></select></label>
+    <div class="row" style="margin-top:8px"><button id="scopesend">Envoyer le signal audio</button></div>
+    <p id="scopestate" role="status"></p>
+    <p id="scopestats"></p>
+    <p>1 X, 2 Y, 3 rouge, 4 vert, 5 bleu. Dans sosci : entrée BlackHole 16ch, canaux 1 à 5 cochés. La couleur s'active seule.</p>
+    <p><strong>Frame Rate sur 60</strong> dans les réglages d'enregistrement de sosci. À 30, il superpose deux instants du jeu : l'image se dédouble et saccade.</p>
+  </details>
+  <details id="vectrex-options" hidden>
+    <summary>Vectrex</summary>
+    <label>Aperçu du faisceau <input type="checkbox" id="beam"></label>
+    <p id="beamstats"></p>
+    <div class="row" style="margin-top:8px"><button id="send" disabled>Envoyer au banc</button></div>
+    <p id="benchstate" role="status" style="margin-top:8px"></p>
+  </details>
+
+
   <details>
-    <summary>Image</summary>
-    <label>Rendu <select id="style"><option value="vecteur">Vectoriel</option><option value="polygones">Polygones</option><option value="plan">Plan</option></select></label>
-    <label>Caméra <select id="camera"><option value="1">1 · 3e personne, près</option><option value="4">2 · Entre les réacteurs</option><option value="5">3 · Au ras du sol</option><option value="2">4 · 3e personne, loin</option><option value="haut">5 · Vue relevée (ajout)</option><option value="libre">6 · Pilote automatique, vue libre (ajout)</option></select></label>
+    <summary>Caméra et décor</summary>
+    <label>Caméra <select id="camera"><option value="1">1 · 3e personne, près</option><option value="4">2 · Entre les réacteurs</option><option value="5">3 · Au ras du sol</option><option value="2">4 · 3e personne, loin</option><option value="haut">5 · Vue relevée (ajout)</option><option value="libre">6 · Pilote automatique, vue libre (ajout)</option><option value="cockpit">7 · Cockpit relevé</option></select></label>
     <label>Pilote automatique <input type="checkbox" id="autopilote"></label>
-    <label>Champ de vision, vue libre <span class="cote"><input type="range" id="champ" min="18" max="130" value="100"><output>100°</output></span></label>
+    <label>Champ de vision, vue libre <span class="cote"><input type="range" id="champ" min="15" max="300" value="100"><output>100 % · 100°</output></span></label>
     <label>Réacteurs <select id="ecart"><option value="jeu">écartés comme dans le jeu</option><option value="modele">serrés comme dans tes fichiers</option></select></label>
     <label>Repères de conduite <input type="checkbox" id="aids"></label>
     <label>Effets <select id="effets"><option value="aucun">Aucun</option><option value="leger">Légers</option><option value="normal">Normaux</option><option value="dense">Denses</option></select></label>
     <label>Zone d’arrivée <select id="arrivee"><option value="aucune">Vide, comme dans le jeu</option><option value="legere">Quelques personnages</option><option value="animee">Animée</option><option value="foule">Foule</option></select></label>
     <label>Horizon et repères au sol <input type="checkbox" id="horizon"></label>
     <label>Numéros des joueurs <input type="checkbox" id="numeros"></label>
-    <p>En course : touches 1 à 6 pour la caméra. La 6 confie le pod au pilote automatique : flèches ou souris tenue pour tourner autour et descendre jusque sous le pod, accélérer et freiner ou la molette pour la distance, O et P (ou Maj et la molette) pour élargir ou resserrer le champ de vision, I pour le remettre comme dans le jeu, N pour suivre le pilote suivant. Les touches 1 à 5 changent de caméra et laissent le pilote automatique conduire ; 6 depuis la vue libre, ou la case « Pilote automatique », rend la main. « Changer de caméra » fait défiler les quatre premières, comme dans le jeu. F2 change de rendu, F6 affiche ou masque les numéros.</p>
+    <p>En course : touches 1 à 7 pour la caméra. La 7 relève le regard du cockpit pour garder celui-ci dans le quart inférieur de l’image. La 6 confie le pod au pilote automatique : flèches ou souris tenue pour tourner autour et descendre jusque sous le pod, accélérer et freiner ou la molette pour la distance, A pour élargir le champ de vision jusqu’à 300 %, E pour le resserrer (O et P ou Maj et la molette fonctionnent aussi), I pour le remettre comme dans le jeu, N pour suivre le pilote suivant. Le rapprochement maximal vise la tête du pilote pour un gros plan. Les touches 1 à 5 et 7 changent de caméra et laissent le pilote automatique conduire ; 6 depuis la vue libre, ou la case « Pilote automatique », rend la main. « Changer de caméra » fait défiler les quatre premières, comme dans le jeu. F2 change de rendu, F6 affiche ou masque les numéros.</p>
     <p id="rythme"></p>
+  </details>
+  <details>
+    <summary>Étoiles, particules et flammes</summary>
+    <div id="ajouts"></div>
+    <p>À 0, l’effet est coupé. Double clic sur un curseur : valeur de départ. Les mêmes choix que dans le <a href="essais.html">banc de contrôle</a>, où l'on peut aussi essayer explosions et collisions.</p>
+  </details>
+  <details>
+    <summary>Couleurs des effets</summary>
+    <div id="couleurs"></div>
+    <div class="row" style="margin-top:8px"><button id="couleursreset">Couleurs de départ</button></div>
+  </details>
+  <details>
+    <summary>Interface HTML</summary>
+    <label>Position en course <select id="repere"><option value="2">Carte large</option><option value="3">Carte proche</option><option value="0">Échelle des rivaux</option><option value="1">Tour de l'écran</option><option value="4">Aucune</option></select></label>
+    <p>F4 change l'affichage de position, comme dans le jeu. Le dessin se modifie dans Illustrator : garde les noms des objets.</p>
+    <div class="row" style="margin-top:8px"><a class="pick" href="interface.svg" download="interface.svg">Télécharger le modèle</a><label class="pick">Charger mon SVG<input id="hudfile" type="file" accept=".svg,image/svg+xml"></label><button id="hudreset">Interface d'origine</button></div>
+    <p id="hudstate" role="status" style="margin-top:8px"></p>
+  </details>
   </details>
   <details>
     <summary>Son</summary>
@@ -157,16 +205,8 @@ body.racing main { grid-column:1; }
     <p id="sonfiles"></p>
     <p>À l'écran seul, le son sort toujours par les haut-parleurs de l'ordinateur. Dès que sosci ou le Vectrex reçoit l'image, il passe sur la sortie choisie ici, jamais sur celle du tracé. F7 coupe ou remet le son.</p>
   </details>
-  <details>
-    <summary>Étoiles, particules et flammes</summary>
-    <div id="ajouts"></div>
-    <p>À 0, l’effet est coupé. Double clic sur un curseur : valeur de départ. Les mêmes choix que dans le <a href="essais.html">banc de contrôle</a>, où l'on peut aussi essayer explosions et collisions.</p>
-  </details>
-  <details>
-    <summary>Couleurs des effets</summary>
-    <div id="couleurs"></div>
-    <div class="row" style="margin-top:8px"><button id="couleursreset">Couleurs de départ</button></div>
-  </details>
+
+
   <details>
     <summary>Essais</summary>
     <label>Vitesse du temps <select id="ralenti"><option value="1">Normale</option><option value=".25">Ralenti 1/4</option><option value=".08">Ralenti 1/12</option></select></label>
@@ -185,33 +225,7 @@ body.racing main { grid-column:1; }
     <p id="pad"></p>
     <div class="row" style="margin-top:8px"><button id="keysreset">Touches d'origine</button></div>
   </details>
-  <details>
-    <summary>Interface</summary>
-    <label>Position en course <select id="repere"><option value="2">Carte large</option><option value="3">Carte proche</option><option value="0">Échelle des rivaux</option><option value="1">Tour de l'écran</option><option value="4">Aucune</option></select></label>
-    <p>F4 change l'affichage de position, comme dans le jeu. Le dessin se modifie dans Illustrator : garde les noms des objets.</p>
-    <div class="row" style="margin-top:8px"><a class="pick" href="interface.svg" download="interface.svg">Télécharger le modèle</a><label class="pick">Charger mon SVG<input id="hudfile" type="file" accept=".svg,image/svg+xml"></label><button id="hudreset">Interface d'origine</button></div>
-    <p id="hudstate" role="status" style="margin-top:8px"></p>
-  </details>
-  <details>
-    <summary>sosci</summary>
-    <label>Aperçu <input type="checkbox" id="scope"></label>
-    <label>Avec l'interface <input type="checkbox" id="scopehud" checked></label>
-    <label>Canaux <select id="scopemode"><option value="">X Y R V B, 5 canaux</option><option value="mono">X Y Z, 3 canaux</option></select></label>
-    <label>Taille <input type="range" id="scopesize" min="20" max="98" value="96"></label>
-    <label>Sortie <select id="scopeout"><option value="">BlackHole 16ch</option></select></label>
-    <div class="row" style="margin-top:8px"><button id="scopesend">Envoyer à sosci</button></div>
-    <p id="scopestate" role="status"></p>
-    <p id="scopestats"></p>
-    <p>1 X, 2 Y, 3 rouge, 4 vert, 5 bleu. Dans sosci : entrée BlackHole 16ch, canaux 1 à 5 cochés. La couleur s'active seule.</p>
-    <p><strong>Frame Rate sur 60</strong> dans les réglages d'enregistrement de sosci. À 30, il superpose deux instants du jeu : l'image se dédouble et saccade.</p>
-  </details>
-  <details>
-    <summary>Vectrex</summary>
-    <label>Aperçu du faisceau <input type="checkbox" id="beam"></label>
-    <p id="beamstats"></p>
-    <div class="row" style="margin-top:8px"><button id="send" disabled>Envoyer au banc</button></div>
-    <p id="benchstate" role="status" style="margin-top:8px"></p>
-  </details>
+
   <details>
     <summary>Contrôle</summary>
     <p>Rejoue un tour d'IA et le compare à la référence.</p>
@@ -222,5 +236,6 @@ body.racing main { grid-column:1; }
 <main><canvas id="gl" hidden></canvas><canvas id="vec" hidden></canvas><canvas id="view"></canvas><canvas id="tube" hidden aria-label="Ce que le Vectrex dessinera"></canvas><canvas id="laser-preview" hidden aria-label="Aperçu du flux XYRVB" style="pointer-events:none;background:#050608"></canvas><canvas id="scopeview" hidden aria-label="Ce que sosci reçoit"></canvas><div id="hud" hidden></div><div id="hud43" aria-hidden="true"></div><div id="message" role="status"></div></main>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module" src="app.js"></script>
-<script type="module" src="./panel-layout.js"></script></body>
+<script type="module" src="./panel-layout.js"></script><script type="module" src="pad-panel.js"></script>
+</body>
 </html>

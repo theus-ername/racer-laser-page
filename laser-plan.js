@@ -56,11 +56,35 @@ export function planLaser(lines, points, options = {}) {
     left -= candidate.cost;
     return candidate.cost;
   };
+  // The boost and the engines, when they are shown: some twenty points that must never come and go.
+  for (const c of candidates) if (c.stroke.gauge) take(c, left);
   // Both shores receive points before vehicle details or surface cross sections.
   const shores = candidates.filter(c=>c.stroke.group==='rive');
   const sides = ['gauche','droite'].map(side=>shores.filter(c=>(c.stroke.side || (c.stroke.p[0][0]<0?'gauche':'droite'))===side).sort((a,b)=>(a.stroke.d||0)-(b.stroke.d||0)));
   let shoreRoom = Math.floor(points*.42);
   for(let i=0;sides.some(side=>i<side.length);i++) for(const side of sides) if(side[i]) shoreRoom-=take(side[i],shoreRoom);
+  // Visible edges of other road surfaces provide context on an unbounded side.
+  // Keep their original group: they do not claim to be the current lane's rims.
+  let contextRoom = Math.min(shoreRoom, Math.floor(points * .14));
+  for (let side = 0; side < sides.length; side++) {
+    if (sides[side].some(c => used.has(c))) continue;
+    const name = side === 0 ? 'gauche' : 'droite';
+    const edges = candidates.filter(c => c.stroke.group === 'route' && c.stroke.roadEdge &&
+      (c.stroke.side || (c.stroke.p[0][0] < 0 ? 'gauche' : 'droite')) === name)
+      .sort((a, b) => (a.stroke.d || 0) - (b.stroke.d || 0) ||
+        Number(previous.has(b.stroke.id)) - Number(previous.has(a.stroke.id)));
+    for (const edge of edges.slice(0, 2)) contextRoom -= take(edge, contextRoom);
+  }
+  // Keep nearby walls and terrain readable before spending points on craft details.
+  // Alternate sides so a long wall cannot consume the entire allowance.
+  const landmarks = ['gauche', 'droite'].map(side => candidates.filter(c =>
+    (c.stroke.wall || c.stroke.danger || c.stroke.rib !== undefined) &&
+    (c.stroke.p.reduce((sum, p) => sum + p[0], 0) < 0 ? 'gauche' : 'droite') === side
+  ).sort((a, b) => Number(!!previous.has(b.stroke.id)) - Number(!!previous.has(a.stroke.id)) ||
+    (a.stroke.d || 0) - (b.stroke.d || 0) || b.length - a.length));
+  let landmarkRoom = Math.floor(points * .16);
+  for (let i = 0; landmarks.some(side => i < side.length); i++)
+    for (const side of landmarks) if (side[i]) landmarkRoom -= take(side[i], landmarkRoom);
   // Things that stand there, whole outlines: first those on the way, then the largest to the eye. One already shown keeps its place.
   const things = new Map(); for (const c of candidates) if (c.stroke.thing !== undefined) (things.get(c.stroke.thing) || things.set(c.stroke.thing, []).get(c.stroke.thing)).push(c);
   const thingBefore = new Set((options.previous || []).map(s=>s.thing)), rankThing = ([id, l]) => (l[0].stroke.hot ? 3 : 1) / (.5 + (l[0].stroke.d || 0)/500) * /* the one met first comes first */ Math.min(.6, l[0].stroke.size + .03) * (thingBefore.has(id) ? 1.8 : 1);
@@ -108,7 +132,7 @@ export function planLaser(lines, points, options = {}) {
     const root = id => String(id).split('.')[0], lit = new Set((options.previous || []).filter(s => s.kind === 'étoile').map(s => root(s.id))), on = c => Number(lit.has(root(c.stroke.id))); // its sticks, once it has broken, are still the same star
     const feast = fires.some(c => /^fx\/e[scg]/.test(c.stroke.id)); /* a true explosion or a firework; the sparks of a scrape have but a few points, or they would eat those of the race all the time */
     let sky = Math.floor(points*(feast ? options.sky ?? .36 : .06)); for (const c of fires.filter(c => c.stroke.kind === 'étoile').sort((a,b)=>on(b)-on(a) || (b.stroke.i ?? 1)-(a.stroke.i ?? 1))) { if (left - c.cost < points*(on(c) ? .1 : .17)) continue; /* the walls and the outlines of the ground keep a part: one must still see where one flies */ sky -= take(c, sky); } ring(2, 9); /* the smaller balls and the flecks of the fires come after the stars */ }; let acted = false;
-  const rooms = { mine: Math.floor(points*.3), rivals: Math.floor(points*(.18 + .16*close)) }; // one's own craft never eats the share of those one races against
+  const rooms = { mine: Math.floor(points*.24), rivals: Math.floor(points*(.18 + .16*close)) }; // Keep more of the sweep for the approaching road.
   for (const craft of crafts) { if (!acted && craft.id !== 'pod/0' && (blazing || craft.size < .09)) { acted = true; action(); } const own = vehicle.filter(c => c.stroke.group === craft.id), lead = new Map(); for (const c of own) if (c.stroke.envelope) { const k = c.stroke.component, o = lead.get(k); if (!o || c.length*(previous.has(c.stroke.id)?1.3:1) > o.length*(previous.has(o.stroke.id)?1.3:1)) lead.set(k, c); }
     for (const c of [...lead.values()].sort((a,b)=>Number(!!b.stroke.cockpit)-Number(!!a.stroke.cockpit) || b.length-a.length).concat(own.filter(c => c.stroke.cable).sort((a,b)=>b.length-a.length).slice(0, 3))) rooms[craft.id === 'pod/0' ? 'mine' : 'rivals'] -= take(c, rooms[craft.id === 'pod/0' ? 'mine' : 'rivals']);
     // What this craft has not used goes to its own finer lines first, before anyone else has it.
@@ -163,11 +187,15 @@ export function planLaser(lines, points, options = {}) {
   for (const candidate of candidates) if(candidate.stroke.category!=='effets' && candidate.stroke.mark===undefined && !candidate.stroke.sign && !candidate.stroke.crest && candidate.stroke.rib === undefined && !candidate.stroke.danger && !candidate.stroke.wall && candidate.stroke.thing === undefined) take(candidate, left);
   const round = {...settings, order: options.order, pace: options.pace}; let sweep = turn(selected, points, round);
   // Each jump was counted at its longest. What is really left goes to more details, a few at a time, as long as everything fits.
-  const spare = order.filter(c => !used.has(c)).concat(candidates.filter(c => !used.has(c) && c.stroke.category === 'effets' && !/^fx\/e[dh]/.test(c.stroke.id)));
+  const spare = candidates.filter(c => !used.has(c) && (c.stroke.wall || c.stroke.danger))
+    .sort((a, b) => Number(previous.has(b.stroke.id)) - Number(previous.has(a.stroke.id)) ||
+      (a.stroke.d || 0) - (b.stroke.d || 0))
+    .concat(order.filter(c => !used.has(c)), candidates.filter(c => !used.has(c) && c.stroke.category === 'effets' && !/^fx\/e[dh]/.test(c.stroke.id)));
   for (let pass = 0, size = 6; pass < 6 && spare.length && size; pass++) {
     const more = spare.slice(0, size), next = turn(selected.concat(more.map(c => c.stroke)), points, round);
     if (next.lines === selected.length + more.length) { for (const c of more) { selected.push(c.stroke); used.add(c); } spare.splice(0, more.length); sweep = next; }
-    else size = size > 1 ? size >> 1 : 0;
+    else if (size > 1) size >>= 1;
+    else spare.shift(); // One expensive contour must not block shorter useful strokes.
   }
   if (settings.real) while (sweep.lines !== selected.length && selected.length > 1) { selected.splice(-Math.max(1, Math.ceil((selected.length - sweep.lines) * .5))); sweep = turn(selected, points, round); } // what came last goes first
   if (sweep.lines !== selected.length) throw new Error('Le trajet dépasse le budget de points.');

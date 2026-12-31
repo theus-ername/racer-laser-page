@@ -1,7 +1,7 @@
 // Whatever stands before something further away has an outline there: a pillar, a cliff, a rock moulded into the ground. No list of objects can forget one, for this is read from the depth picture itself (1/distance, 0 for the sky).
 // On one plane 1/distance runs straight across the picture, however fast the ground flees: only a break of that straight line is an edge.
 import { thin } from './contours.js';
-export function masses({ depth: D, g: { W, H, tall } }, { cell = 5, near = 45, far = 1150, least = .07 } = {}) {
+export function masses({ depth: D, g: { W, H, tall } }, { cell = 4, near = 35, far = 1150, least = .055 } = {}) {
   const w = Math.floor(W / cell), h = Math.floor(H / cell), Z = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Z[y * w + x] = D[(y * cell + (cell >> 1)) * W + x * cell + (cell >> 1)];
   const lo = 1 / far, hi = 1 / near, links = new Map(), id = (x, y) => y * (w + 1) + x, segs = [], put = (a, b, z, m) => { const k = segs.push({ a, b, z, m, used: false }) - 1; for (const n of [a, b]) (links.get(n) || links.set(n, []).get(n)).push(k); };
   // is there a break from cell i (nearer) to cell j? p: the cell before i, on the same side

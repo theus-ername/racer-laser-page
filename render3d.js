@@ -73,7 +73,7 @@ export class Scene3D {
   drop(id) { const o = this.bits.get(id); o.traverse(q => q.geometry?.dispose()); this.scene.remove(o); this.bits.delete(id); }
   bend(pod, prev, next, o, alpha) { // every piece where the engine has it, between two simulation frames
     const row = next.slice(o, o + ROW); if (prev.length === next.length) for (let k = 0; k < ROW; k++) if (Math.abs(prev[o + k] - row[k]) < 3) row[k] = prev[o + k] + (row[k] - prev[o + k]) * alpha;
-    const s = posed(pod.model, row), [skin, lines] = pod.children; skin.geometry.attributes.position.array.set(s.tris); skin.geometry.attributes.position.needsUpdate = true;
+    const s = posed(pod.model, row, o === 160 && next[14] === -7), [skin, lines] = pod.children; skin.geometry.attributes.position.array.set(s.tris); skin.geometry.attributes.position.needsUpdate = true;
     const b = lines.geometry.attributes.instanceStart.data; let k = 0; for (const r of s.runs) for (let i = 1; i < r.p.length; i++) { b.array.set(r.p[i - 1], k); b.array.set(r.off ? r.p[i - 1] : r.p[i], k + 3); k += 6; } b.needsUpdate = true;
   }
   render(prev, next, alpha, count, width, height, fx) {
@@ -81,7 +81,7 @@ export class Scene3D {
     if (this.w !== width || this.h !== height || this.r !== ratio) { r.setPixelRatio(ratio); r.setSize(width, height, false); this.w = width; this.h = height; this.r = ratio; }
     // the engine's angle is horizontal, on a 4:3 screen: wider windows show more on the sides, never less in height
     const cam = this.camera, half = Math.tan(next[12] * Math.PI / 360), aspect = width / height;
-    cam.fov = 2 * Math.atan(aspect > 4 / 3 ? half * .75 : half / aspect) * 180 / Math.PI; cam.aspect = aspect; cam.near = 1; cam.far = fx?.around ? 4e4 : this.far; cam.updateProjectionMatrix();
+    cam.fov = 2 * Math.atan(aspect > 4 / 3 ? half * .75 : half / aspect) * 180 / Math.PI; cam.aspect = aspect; cam.near = next[13] < .1 ? .03 : 1; cam.far = fx?.around ? 4e4 : this.far; cam.updateProjectionMatrix();
     this.pose(cam.matrix, prev, next, 0, alpha, true); cam.updateMatrixWorld(true);
     this.pods.forEach((p, i) => { p.visible = i < count && !(i === 0 && next[15]) && !(next[160 + i * ROW + LOST] & GONE); if (p.visible) { this.pose(p.matrix, prev, next, 16 + i * 12, alpha, false); p.matrixWorldNeedsUpdate = true; if (next.length > 160 && p.children.length) this.bend(p, prev, next, 160 + i * ROW, alpha); } });
     this.syncTrack(); this.effects(fx, prev, next, alpha, next[15]);

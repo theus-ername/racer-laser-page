@@ -1,3 +1,4 @@
+import { xboxInput, mergeXbox } from './xbox-controls.js';
 // Every control of the original game, on the keys of the player's own settings file when the folder has one (data/config/current/current_control.map).
 export const ACTIONS = { // name in the game's file -> what the page calls it, and what it does in one frame of controls
   THRUST: 'Accélérer', BRAKE: 'Freiner', TURN_LEFT: 'Tourner à gauche', TURN_RIGHT: 'Tourner à droite', PITCH_DOWN: 'Piquer du nez', PITCH_UP: 'Cabrer', BOOST: 'Boost', SLIDE: 'Déraper',
@@ -26,9 +27,8 @@ export class Controls {
   read() { // one frame of controls, all devices together
     const c = { thrust: this.on('THRUST'), brake: this.on('BRAKE'), boost: this.on('BOOST'), slide: this.on('SLIDE'), rollLeft: this.on('ROLL_LEFT'), rollRight: this.on('ROLL_RIGHT'), repair: this.on('REPAIR'), special: this.on('SPECIAL'), lookBack: this.on('LOOK_BACK'), camera: this.pulse.delete('CAMERA_CYCLE'), respawn: this.pulse.delete('RESPAWN'), lever: 0, steer: this.on('TURN_RIGHT') - this.on('TURN_LEFT'), pitch: this.on('PITCH_DOWN') - this.on('PITCH_UP') };
     if (this.useMouse) { c.steer = c.steer || this.mouse.x; c.pitch = c.pitch || this.mouse.y; c.lever = this.mouse.lever; this.mouse.x *= .9; this.mouse.y *= .9; }
-    const p = [...(navigator.getGamepads?.() || [])].find(g => g?.connected && g.mapping === 'standard'); this.pad = !!p; if (!p) return c;
-    const b = i => p.buttons[i]?.pressed, axis = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, was = this.before || {}, now = { cam: b(3), back: b(8) };
-    c.thrust ||= b(0); c.brake ||= b(1) || p.buttons[6]?.value > .3; c.boost ||= b(2); c.slide ||= b(5); c.rollLeft ||= b(14) || axis(p.axes[2]) < -.6; c.rollRight ||= b(15) || axis(p.axes[2]) > .6; c.repair ||= b(13); c.lookBack ||= b(11) || axis(p.axes[3]) > .8; c.special ||= b(4); c.camera ||= now.cam && !was.cam; c.respawn ||= now.back && !was.back; c.steer = c.steer || axis(p.axes[0]); c.pitch = c.pitch || -axis(p.axes[1]); if (!c.thrust && p.buttons[7]?.value > .05) c.lever = p.buttons[7].value; this.before = now; return c;
+    const p = [...(navigator.getGamepads?.() || [])].find(g => g?.connected && g.mapping === 'standard'); this.pad = !!p; if (!p) { this.padEdges = {}; return c; }
+    const input = xboxInput(p); this.padEdges ??= {}; for (const action of ['camera','respawn']) { const held = input[action]; input[action] = held && !this.padEdges[action]; this.padEdges[action] = held; } return mergeXbox(c, input);
   }
 }
-export const PAD = 'Manette : stick gauche diriger et cabrer, A accélérer ou gâchette droite progressive, B ou gâchette gauche freiner, X boost, RB déraper, LB provoquer, Y caméra, croix ← → incliner, croix ↓ réparer, R3 regarder derrière, Select détacher les câbles, puis exploser, puis revenir.';
+export const PAD = 'Xbox Racing · commandes vérifiées : RT accélérer progressivement, stick gauche diriger et cabrer, A boost après charge au stick, B frein, stick droit incliner, LB regarder derrière, RB réparer, Y provocation/flamme de Sebulba. Classic et les autres boutons restent non vérifiés et non assignés.';

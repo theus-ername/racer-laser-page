@@ -1,6 +1,7 @@
 // One camera for both displays. The engine's own chase camera skims the ground; on a tall glass a bend then shrinks to a thin band.
 // The raised view keeps the engine's heading and roll, climbs above the pod, and looks into the bend like a driver does.
-import { LOST, holder } from './rig.js';
+import { LOST, holder, ROW, SEAT } from './rig.js';
+import { bend } from './vivant.js';
 export const HIGH = { up: 62, back: 36, ahead: 58, into: .6 };
 const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // Where the road goes from here: the turn over the next stretch (degrees, positive to the left) and a point `reach` further on.
@@ -60,8 +61,58 @@ export class WreckCamera {
   }
 }
 // Around the craft, from wherever one likes, while the autopilot flies it. The angles are those of the craft's own way, softened: it turns in a bend without shaking the picture. Never through rock.
-export const CLOSE = 7; export const ORBIT = { yaw: .7, pitch: .32, far: 46 }, SLED = { yaw: .22, pitch: .27, far: 17 }; // SLED: behind a cockpit that has lost its engines and slides on the ground, too low for the camera of the race
-export const TILT = [-1.3, 1.45], LENS = [18, 130], ABOVE = 1.7; // how far the free view may dive and climb; its angle, in degrees; what stays between it and the ground
+export const CLOSE = .35; export const ORBIT = { yaw: .7, pitch: .32, far: 46 }, SLED = { yaw: .22, pitch: .27, far: 17 }; // SLED: behind a cockpit that has lost its engines and slides on the ground, too low for the camera of the race
+export const TILT = [-1.3, 1.45], LENS = [18, fieldAngle(300)], ABOVE = 1.7; // how far the free view may dive and climb; its angle, in degrees; what stays between it and the ground
+// Percent scales the width seen at a fixed distance. It never makes a perspective
+// angle cross 180 degrees, which would invert the picture.
+export function fieldAngle(percent, base = 100) { return 360 / Math.PI * Math.atan(Math.tan(base * Math.PI / 360) * percent / 100); }
+export function fieldPercent(angle, base = 100) { return 100 * Math.tan(angle * Math.PI / 360) / Math.tan(base * Math.PI / 360); }
+
+const heads = new WeakMap();
+export function pilotHead(model) {
+  if (!model?.crew) return null;
+  if (heads.has(model)) return heads.get(model);
+  const j = model.crew, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = j.from * 9; i < model.tris.length; i += 3) {
+    const p = Array.from(model.tris.subarray(i, i + 3));
+    if (p[2] < j.neck || p[1] > j.at[1] + .4 * j.tall) continue;
+    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  }
+  if (!lo.every(Number.isFinite)) return null;
+  const mid = lo.map((v, k) => (v + hi[k]) / 2);
+  const eyes = [mid[0], lo[1] + .85 * (hi[1] - lo[1]), lo[2] + .62 * (hi[2] - lo[2])];
+  // Support of the cockpit roof in the view: the top of the cockpit must
+  // stay below the bottom quarter (y = -.375 on the 4:3 drawing).
+  const slope = .375 * Math.tan(100 * Math.PI / 360);
+  let support = -Infinity;
+  for (let i = 0; i < (model.hull ?? j.from) * 9; i += 3) {
+    if (model.bind?.[i / 3] !== 0) continue;
+    support = Math.max(support, model.tris[i + 2] + slope * model.tris[i + 1]);
+  }
+  const result = { mid, eyes, support, slope, radius: Math.max(.1, ...hi.map((v, k) => (v - lo[k]) / 2)) }; heads.set(model, result); return result;
+}
+export function pilotFrame(raw, model, who = 0) {
+  const head = pilotHead(model); if (!head) return null;
+  const o = 16 + who * 12, row = raw.subarray(160 + who * ROW, 160 + (who + 1) * ROW);
+  if (row.length < ROW) return null;
+  const live = bend(model.crew, row, SEAT), bone = p => [0, 1, 2].map(k => p[0] * row[k] + p[1] * row[3 + k] + p[2] * row[6 + k] + row[9 + k]);
+  const world = p => [0, 1, 2].map(k => raw[o + 9 + k] + p[0] * raw[o + k] + p[1] * raw[o + 3 + k] + p[2] * raw[o + 6 + k]);
+  const point = p => world(bone(live ? live.one(p) : p));
+  const axis = b => unit([0, 1, 2].map(k => row[b] * raw[o + k] + row[b + 1] * raw[o + 3 + k] + row[b + 2] * raw[o + 6 + k]));
+  const localEye = live ? live.one(head.eyes) : head.eyes;
+  const cockpitLift = Number.isFinite(head.support) ? Math.max(0, head.support - localEye[2] - head.slope * localEye[1] + .04) : 0;
+  return { eye: point(head.eyes), head: point(head.mid), forward: axis(3), up: axis(6), radius: head.radius, cockpitLift };
+}
+export class CockpitCamera {
+  view(raw, model) {
+    const seat = pilotFrame(raw, model); if (!seat) return raw;
+    const out = raw.slice(), r = unit(cross(seat.forward, seat.up)), u = cross(r, seat.forward);
+    out.set([...r, ...seat.forward, ...u, ...seat.eye.map((v, k) => v + seat.up[k] * seat.cockpitLift)]); out[12] = 100; out[13] = .03;
+    out[14] = -7; // local first-person marker, carried with the picture to every renderer
+    out[15] = 0; // the cockpit and engines remain visible
+    return out;
+  }
+}
 export class OrbitCamera {
   constructor(sim, start = ORBIT) { this.sim = sim; Object.assign(this, start); this.k = 1; this.way = null; this.from = null; this.who = 0; this.lens = null; this.usual = 100; this.low = null; }
   // Wider (above 0) or tighter; null: as the game has it.
@@ -69,14 +120,14 @@ export class OrbitCamera {
   // The highest ground around a place, seen from `top` down: a slope beside the eye must not cut into the picture either.
   ground(x, y, top) { const at = (a, b) => { const d = this.sim._web_raycast(x + a, y + b, top, 0, 0, -1, 90); return d < 0 ? null : top - d; }, mid = at(0, 0); if (mid === null) return null; let best = mid; for (const [a, b] of [[2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) { const h = at(a, b); if (h !== null && h > best && h < mid + 3) best = h; /* higher than that it is a wall, not a slope */ } return best; }
   // across, up: how fast to go round, in radians a second; near: closer (above 0) or further away
-  steer(across, up, near, dt) { this.yaw += across * dt; this.pitch = Math.max(TILT[0], Math.min(TILT[1], this.pitch + up * dt)); this.far = Math.max(CLOSE, Math.min(260, this.far * Math.exp(-near * dt))); }
+  steer(across, up, near, dt) { this.yaw += across * dt; this.pitch = Math.max(TILT[0], Math.min(TILT[1], this.pitch + up * dt)); this.far = Math.max(this.close || CLOSE, Math.min(260, this.far * Math.exp(-near * dt))); }
   // heart: what to look at, the craft itself unless told; seat: its cockpit, which the view turns to as it comes near; who: which craft, one's own first. From one to the next it glides if they are close, else it cuts
   view(raw, last, dt, heart = null, seat = null, who = 0) {
     if (who !== this.who) { this.who = who; this.way = null; this.k = 1; } const o = 16 + who * 12, whole = [raw[o + 9], raw[o + 10], raw[o + 11]], pod = heart || (seat ? mix(whole, seat, soft((40 - this.far) / 22)) : whole), F = [raw[o + 3], raw[o + 4]], l = Math.hypot(...F) || 1, to = Math.atan2(F[1] / l, F[0] / l); if (this.way === null) { this.way = to; this.t = 0; this.from = null; if (last && away([last[9], last[10], last[11]], pod) < 320) this.from = { at: [last[9], last[10], last[11]].map((v, k) => v - pod[k]), f: [last[3], last[4], last[5]] }; } let turn = to - this.way; turn -= Math.round(turn / 6.283185) * 6.283185; this.way += turn * (1 - Math.exp(-dt / .5)); this.t += dt;
-    const a = this.way + Math.PI + this.yaw, c = Math.cos(this.pitch), under = soft(Math.max(0, -this.pitch) / .5), dir = [Math.cos(a) * c, Math.sin(a) * c, Math.sin(this.pitch)], foot = [pod[0], pod[1], pod[2] + 3 - 2.2 * under]; this.usual = raw[12];
+    const a = this.way + Math.PI + this.yaw, c = Math.cos(this.pitch), under = soft(Math.max(0, -this.pitch) / .5), dir = [Math.cos(a) * c, Math.sin(a) * c, Math.sin(this.pitch)], foot = [pod[0], pod[1], pod[2] + (3 - 2.2 * under) * soft((this.far - 2) / 16)]; this.usual = raw[12];
     // Looking up from below, the ground is no wall: the eye slides along it, closer and closer under the craft. Only what stands in the way at the height of the craft holds it back.
-    const flat = this.pitch < 0, reach = flat ? this.far * c : this.far, ray = flat ? [Math.cos(a), Math.sin(a), 0] : dir, free = this.sim._web_raycast(...foot, ...ray, reach + 5), want = free < 0 ? 1 : Math.max(.1, Math.min(1, (free - 3) / reach)); this.k += (want - this.k) * (want < this.k ? Math.min(1, dt * 16) : Math.min(1, dt * 2)); let eye = foot.map((v, k) => v + dir[k] * this.far * this.k);
-    const here = this.ground(eye[0], eye[1], Math.max(eye[2], foot[2]) + (flat ? 1 : 12)); if (here === null) this.low = null; else { this.low = this.low === null || here > this.low + 6 || here < this.low - 30 ? here : this.low + (here - this.low) * Math.min(1, dt * (here > this.low ? 14 : 5)); eye[2] = Math.max(eye[2], this.low + ABOVE, here + ABOVE * .7); } // never under the map, and no jolt at each stone
-    const e = soft(this.t / .7); if (e < 1 && this.from) eye = mix(this.from.at.map((v, k) => v + pod[k]), eye, e); let f = unit(foot.map((v, k) => v - eye[k])); if (e < 1 && this.from) f = unit(mix(this.from.f, f, e)); const r = unit(cross(f, [0, 0, 1])), u = cross(r, f), out = raw.slice(); out.set([...r, ...f, ...u, ...eye]); out[15] = 0; if (this.lens !== null) out[12] = this.lens; return out;
+    const flat = this.pitch < 0, reach = flat ? this.far * c : this.far, ray = flat ? [Math.cos(a), Math.sin(a), 0] : dir, margin = Math.min(3, this.far * .08), free = this.sim._web_raycast(...foot, ...ray, reach + margin + .1), want = free < 0 ? 1 : Math.max(.1, Math.min(1, (free - margin) / reach)); this.k += (want - this.k) * (want < this.k ? Math.min(1, dt * 16) : Math.min(1, dt * 2)); let eye = foot.map((v, k) => v + dir[k] * this.far * this.k);
+    const here = this.ground(eye[0], eye[1], Math.max(eye[2], foot[2]) + (flat ? 1 : 12)); if (here === null) this.low = null; else { this.low = this.low === null || here > this.low + 6 || here < this.low - 30 ? here : this.low + (here - this.low) * Math.min(1, dt * (here > this.low ? 14 : 5)); eye[2] = Math.max(eye[2], this.low + Math.min(ABOVE, .08 + this.far * .12), here + Math.min(ABOVE, .08 + this.far * .12) * .7); } // never under the map, and no jolt at each stone
+    const e = soft(this.t / .7); if (e < 1 && this.from) eye = mix(this.from.at.map((v, k) => v + pod[k]), eye, e); let f = unit(foot.map((v, k) => v - eye[k])); if (e < 1 && this.from) f = unit(mix(this.from.f, f, e)); const r = unit(cross(f, [0, 0, 1])), u = cross(r, f), out = raw.slice(); out.set([...r, ...f, ...u, ...eye]); out[15] = 0; if (this.far < 6) out[13] = .03; if (this.lens !== null) out[12] = this.lens; return out;
   }
 }

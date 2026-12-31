@@ -56,13 +56,31 @@ export function fit(sim, fleet, pods) {
   for (let i = 0; i < 12; i++) { const m = fleet.models[fleet.skins[Math.max(0, pods[i * 8])] ?? 0], slot = i === 0 ? me : i <= me ? i - 1 : i; if (m.joints) sim._web_rig_pilot(slot, m.pilote, m.joints.at.length - 1); }
 }
 // The points of a model at this instant, in the craft's own frame. row: its bones, or nothing for the pose of the file.
-export function posed(shape, row) {
+// Only the driver's head is removed in first person. The cockpit, controls and
+// the other drivers keep their original geometry. A separate copy avoids leaks
+// into third-person views and into the other computers in a room.
+const firstPersonModels = new WeakMap();
+function withoutHead(shape) {
+  if (!shape.crew) return shape;
+  if (firstPersonModels.has(shape)) return firstPersonModels.get(shape);
+  const j = shape.crew, head = p => p[2] >= j.neck - .04 * j.tall && p[1] < j.at[1] + .4 * j.tall;
+  const tris = shape.tris.slice();
+  for (let i = j.from * 9; i < tris.length; i += 9) {
+    if (![0, 3, 6].some(k => head(tris.subarray(i + k, i + k + 3)))) continue;
+    for (const k of [3, 6]) tris.set(tris.subarray(i, i + 3), i + k);
+  }
+  const runs = shape.runs.map(r => r.crew && r.p.some(head) ? { ...r, off: true } : r);
+  const copy = { ...shape, tris, runs }; firstPersonModels.set(shape, copy); return copy;
+}
+export function posed(shape, row, firstPerson = false) {
+  if (firstPerson) shape = withoutHead(shape);
   if (!row || !shape.bind) return shape;
   const put = (p, w, out, o) => { const [a, b, t, soft] = w; for (let k = 0; k < 3; k++) { const A = p[0] * row[a * 12 + k] + p[1] * row[a * 12 + 3 + k] + p[2] * row[a * 12 + 6 + k] + row[a * 12 + 9 + k]; out[o + k] = t ? A * (1 - t) + (p[0] * row[b * 12 + k] + p[1] * row[b * 12 + 3 + k] + p[2] * row[b * 12 + 6 + k] + row[b * 12 + 9 + k]) * t : A; } if (soft === 1 && b < 3) out[o + 2] -= Math.sin(2 * Math.PI * (1 - t)) * row[BONES * 12 + b]; return out; };
   let T = shape.tris; const B = shape.bind, tris = new Float32Array(T.length), live = shape.crew && row.length > SEAT ? bend(shape.crew, row, SEAT) : null; if (live) { T = T.slice(); live.all(T, shape.crew.from * 9); } for (let i = 0, n = 0; i < tris.length; i += 3, n++) { const o = B[n] * 12, x = T[i], y = T[i + 1], z = T[i + 2]; tris[i] = x * row[o] + y * row[o + 3] + z * row[o + 6] + row[o + 9]; tris[i + 1] = x * row[o + 1] + y * row[o + 4] + z * row[o + 7] + row[o + 10]; tris[i + 2] = x * row[o + 2] + y * row[o + 5] + z * row[o + 8] + row[o + 11]; }
   const lost = row[LOST], away = new Set(lost ? [1, 2, 3, 4].filter(b => lost >> b & 1).flatMap(b => [b, ...shape.joints.flaps?.filter(f => f[1] === b).map(f => f[0]) || []]) : []); if (lost) for (let i = 0; i < tris.length; i += 9) if (away.has(shape.bind[i / 3])) tris.fill(tris[i], i, i + 9);
   let worn = null; if (row.length > WEAR) for (let k = 0; k < 6 && !worn; k++) if (row[WEAR + k] > 0) worn = pieces(shape); let veil = null; if (worn) { const off = id => { const s = stateOf(row, WEAR, id); return s < 0 || s > 0 && !blink(row, WEAR, id); }; for (const P of bare(worn, off)) { veil ??= tris.slice(); for (const i of P.faces) { if (P.flap || !P.bone) veil.fill(veil[i * 9], i * 9, i * 9 + 9); else for (let k = i * 9; k < i * 9 + 9; k += 3) { const o = B[k / 3] * 12, a = shape.joints.at[P.bone], ax = a[0] * shape.scale, az = a[2] * shape.scale, x = ax + (T[k] - ax) * CORE, y = T[k + 1], z = az + (T[k + 2] - az) * CORE; for (let q = 0; q < 3; q++) veil[k + q] = x * row[o + q] + y * row[o + 3 + q] + z * row[o + 6 + q] + row[o + 9 + q]; } tris.fill(tris[i * 9], i * 9, i * 9 + 9); } } } // what has come off hides nothing any more where it was: nothing at all for a flap or the cockpit; of an engine the heart is left, a much thinner core around its axis (veil), or one would see right through, as through glass
   const lit = row[BONES * 12], runs = shape.runs.map((r, at) => {
+    if (r.off) return r;
     if (worn?.runs[at]) { const s = stateOf(row, WEAR, worn.runs[at]); if (s) { const c = s > 0 && blink(row, WEAR, worn.runs[at]); if (!c) return { ...r, off: true }; r = { ...r, c, glow: 1 }; } }
     if (lost && r.w[0][3] !== 1 && r.w.some(w => away.has(w[0]) || away.has(w[1]))) return { ...r, off: true };
     if (r.w[0][3] === 1) { if (lost && away.has(r.w[0][1])) return { ...r, off: true }; if (row[DYE] >= 1) r = { ...r, c: [row[DYE] - 1, row[DYE + 1] - 1, row[DYE + 2] - 1] }; /* it lets go at the cockpit: all of it stays on the engine */ const o = CORDS + (r.w[0][1] - 1) * (1 + CORD * 3); if (row[o]) return { ...r, p: r.p.map((_, i) => [row[o + 1 + i * 3], row[o + 2 + i * 3], row[o + 3 + i * 3]]), glow: Math.min(1, row[o] - 1), off: false }; }

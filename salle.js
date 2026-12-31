@@ -3,6 +3,8 @@ import { MOST, PULSES, createRoom, stepRoom, hashOf } from './shared.js';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PATIENCE = 40000; // how long a race waits for the slowest computer
 const some = n => crypto.getRandomValues(new Uint8Array(n)), hex = n => Array.from(some(n), b => b.toString(16).padStart(2, '0')).join('');
 export const code5 = () => Array.from(some(5), b => ALPHABET[b % ALPHABET.length]).join('');
+// How each one sees the race (web/mode.js): told to the others, never imposed on them.
+const RENDERS = ['html', 'duo', 'helios', 'sosci', 'vectrex', 'oscillo'], render = v => RENDERS.includes(v) ? v : undefined;
 export const int = (v, min, max, or) => Number.isInteger(v) && v >= min && v <= max ? v : or;
 // A room has twelve seats. Whoever sits when the race is launched gets a slot in it, in seat order; whoever comes later waits for the next one.
 // The first seat taken leads: that person picks the track and launches, and may start again or change track in the middle of a race. If they go, the next seat leads.
@@ -19,16 +21,16 @@ export class Room {
   tell(p, m) { if (p?.ws?.readyState === 1) p.ws.send(typeof m === 'string' || m instanceof Uint8Array ? m : JSON.stringify(m)); }
   all(m) { const s = m instanceof Uint8Array ? m : JSON.stringify(m); for (const p of this.here) this.tell(p, s); }
   racing(m) { for (const p of this.crew) this.tell(p, m); } // only those who take part follow the race
-  presence() { this.all({ t: 'people', lead: this.lead, plan: this.plan, people: this.seats.flatMap((p, seat) => p ? [{ seat, here: !!p.ws, pilot: p.pilot, slot: this.crew.indexOf(p), ready: !!p.ready }] : []) }); }
+  presence() { this.all({ t: 'people', lead: this.lead, plan: this.plan, people: this.seats.flatMap((p, seat) => p ? [{ seat, here: !!p.ws, pilot: p.pilot, rendu: p.rendu, slot: this.crew.indexOf(p), ready: !!p.ready }] : []) }); }
   describe(p) { return { t: 'room', code: this.code, seat: this.seats.indexOf(p), token: p.token, state: this.state, round: this.round, slot: this.crew.indexOf(p), seats: this.crew.map(q => this.seats.indexOf(q)), ...this.settings }; }
-  enter(ws, token, pilot) {
+  enter(ws, token, pilot, rendu) {
     let seat = token ? this.seats.findIndex(p => p?.token === token) : -1;
     if (seat < 0) seat = this.seats.findIndex(p => !p);
     if (seat < 0) seat = this.seats.findIndex(p => !p.ws && (this.state === 'finie' || !this.crew.includes(p))); // someone who left, and is not awaited in the race
     if (seat < 0) return null;
     if (this.seats[seat]?.token !== token) this.seats[seat] = null;
     const p = this.seats[seat] ??= { token: hex(12) };
-    p.ws?.close(4001, 'autre onglet'); p.ws = ws; p.ready = false; p.pilot = pilot; p.gone = 0; clearTimeout(this.closing);
+    p.ws?.close(4001, 'autre onglet'); p.ws = ws; p.ready = false; p.pilot = pilot; p.rendu = rendu; p.gone = 0; clearTimeout(this.closing);
     this.tell(p, this.describe(p)); this.presence(); return p;
   }
   async launch(o) {
@@ -102,7 +104,7 @@ export function attend(ws, house) {
         if (m.t === 'create' && rooms.size >= (house.most ?? 8)) return say({ t: 'error', message: 'Toutes les salles sont prises.' });
         const r = m.t === 'create' ? new Room(house, house.code) : rooms.get(String(m.code).toUpperCase());
         if (!r) return say({ t: 'error', message: "Cette salle n'existe pas." });
-        const p = r.enter(ws, typeof m.token === 'string' ? m.token : null, int(m.pilot, 0, 22, 0));
+        const p = r.enter(ws, typeof m.token === 'string' ? m.token : null, int(m.pilot, 0, 22, 0), render(m.rendu));
         if (!p) return say({ t: 'error', message: 'Cette salle est déjà complète.' });
         room = r; me = p; house.met?.(r.code, r.seats.indexOf(p) + 1); return;
       }
@@ -110,6 +112,7 @@ export function attend(ws, house) {
       if (m?.t === 'ready' && typeof m.hash === 'string' && m.round === room.round && room.crew.includes(me)) room.onReady(me, m.hash);
       else if (m?.t === 'check' && Number.isInteger(m.f)) room.onCheck(me, m.f, m.hash);
       else if (m?.t === 'pod') { me.pilot = int(m.pilot, 0, 22, 0); room.presence(); }
+      else if (m?.t === 'rendu') { me.rendu = render(m.rendu); room.presence(); }
       else if (m?.t === 'plan' && room.seats.indexOf(me) === room.lead) { room.plan = asked(m); room.presence(); }
       else if (m?.t === 'launch' && room.seats.indexOf(me) === room.lead) room.launch(m);
     }

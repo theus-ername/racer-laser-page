@@ -1,14 +1,15 @@
 import { wear, SET, save } from './reglages.js';
 import { planLaser } from './laser-plan.js';
+import { Rounds } from './laser-tour.js';
 import { rgb } from './vector.js';
-import { follow } from './suite.js';
 import { light } from './xyrgb.js';
-import { light as light_, setLight } from './mode.js';
+import { profile, setProfile, PROFILES, laserProfile } from './mode.js';
 import { Beat } from './cadence.js';
-import { Pont, launch, allowed } from './pont.js';
+import { Pont, launch, allowed, seenBy } from './pont.js';
 import { Film, between } from './glisse.js';
 import { memories } from './calme.js';
 import { tone } from './lumiere.js';
+import { roadScene } from './laser-scene.js';
 
 if (!localStorage.getItem('laser-effects-restored-v1')) {
   for (const kind of ['flammes','feu','laterale','arcs']) wear(kind,'jeu');
@@ -37,6 +38,7 @@ const clip = (value, min, max) => Math.min(max, Math.max(min, value));
 let config = { pps: 20000, points: 500 };
 let context, node, latest, seen, running = false, sweep;
 let plannedAt=0, measuredHz=0, lastReport=0;
+let direct = false, echo = null; // the link in use is Pont Helios, not the sound; the last picture it sent back
 const beat = new Beat(), film = new Film(), steady = memories();
 
 const timingIds = ['laser-corner', 'laser-endpoint', 'laser-blank-before', 'laser-blank-after'];
@@ -92,10 +94,17 @@ function preset(points) {
 }
 $('laser-preset').onclick = () => preset(1000);
 $('laser-fast').onclick = () => preset(500);
-view.onchange = () => {
-  canvas.hidden = view.value === 'scene';
+// What the page shows of the beam. Under « Rendu Helios » it fills the screen; beside the full drawing it is a small picture in a corner, if asked for; on the bench the choice is the reader's.
+const inset = $('laser-vignette');
+function frame() {
+  const p = profile(), corner = !!source && p === 'duo';
+  canvas.classList.toggle('coin', corner);
+  canvas.hidden = source ? !laserProfile() || (corner ? !inset?.checked || !node : view.value === 'scene') : view.value === 'scene';
+  if (context && direct) node.port.watch?.(!canvas.hidden);
   draw();
-};
+}
+view.onchange = frame;
+if (inset) { inset.checked = localStorage.getItem('laser-vignette') === '1'; inset.onchange = () => { localStorage.setItem('laser-vignette', inset.checked ? '1' : '0'); frame(); }; }
 if (source) source.onchange = () => { seen = null; };
 if (motion) motion.onchange = () => { seen = null; };
 report();
@@ -103,22 +112,23 @@ report();
 async function stop() {
   const active = context;
   context = node = null;
-  seen = null;
+  seen = null; echo = null;
   if (active) await active.close();
+  frame();
 }
 
-const other = $('laser-audio'); let direct = false;
-const labels = () => { button.textContent = context && direct ? 'Couper la liaison Helios' : 'Connecter à Pont Helios'; if (other) other.textContent = context && !direct ? 'Arrêter la sortie audio' : 'Sortie audio (oscilloscope)'; };
-const told = m => { status.textContent = `Pont Helios relié · ${m.helios ? 'boîtier Helios branché' : 'boîtier Helios non branché'} · laser ${m.laser ? 'ALLUMÉ' : 'éteint'}`; };
+const other = $('laser-audio');
+const labels = () => { button.textContent = context && direct ? 'Couper la liaison Helios' : 'Connecter à Pont Helios'; if (other) other.textContent = context && !direct ? 'Arrêter la sortie audio' : 'Signal laser en audio XYRVB'; };
+const told = m => { status.textContent = `Pont Helios relié${m.apercu === undefined ? ' (ancienne version, sans aperçu ni Syphon)' : ''} · ${m.helios ? 'boîtier Helios branché' : 'boîtier Helios non branché'} · laser ${m.laser ? 'ALLUMÉ' : 'éteint'}`; };
 async function helios() { // straight to the app that holds the laser; if it is not open, it is asked to open, and waited for
-  const pont = new Pont({ started: (at, now) => beat.started(at, now), state: told, closed: () => { context = node = null; seen = null; setLight(false); labels(); status.textContent = 'Pont Helios s’est fermé.'; } });
+  const pont = new Pont({ started: (at, now) => beat.started(at, now), state: told, picture: b => { const k = seenBy(b); if (k) { echo = { ...k, at: performance.now() }; draw(); } }, closed: () => { context = node = null; seen = null; echo = null; labels(); frame(); status.textContent = 'Pont Helios s’est fermé.'; } });
   const may = await allowed(); if (may === 'denied') throw new Error('Le navigateur bloque l’accès à Pont Helios. Autorise le réseau local pour cette page, à gauche de l’adresse, puis réessaie.'); if (may === 'prompt') status.textContent = 'Le navigateur demande l’accès à ton ordinateur : accepte, c’est pour joindre Pont Helios.';
   try { await pont.open(may === 'prompt' ? 45000 : 1500); } catch { status.textContent = 'Ouverture de Pont Helios…'; launch(); let ok = false; for (let k = 0; k < 16 && !ok; k++) { await new Promise(r => setTimeout(r, 700)); try { await pont.open(1200); ok = true; } catch {} } if (!ok) throw new Error('Pont Helios ne répond pas. Ouvre l’app, puis réessaie.'); }
-  setLight(true); beat.reset(); node = { port: pont }; context = { state: 'running', close: () => pont.close() }; seen = null; direct = true; labels(); told({ helios: false, laser: false });
+  if (!laserProfile()) setProfile('duo'); beat.reset(); node = { port: pont }; context = { state: 'running', close: () => pont.close() }; seen = null; direct = true; labels(); frame(); told({ helios: false, laser: false, apercu: 0 });
 }
 const toggle = want => async () => { // want: the direct link, or the sound; pressing the one in use stops it, pressing the other changes over
   if (running) return; running = true;
-  try { const same = context && direct === want; if (context) await stop(); direct = want; labels(); if (same) { setLight(false); status.textContent = 'Sortie arrêtée'; return; } await (want ? helios() : sound()); }
+  try { const same = context && direct === want; if (context) await stop(); direct = want; labels(); if (same) { status.textContent = 'Sortie arrêtée'; return; } await (want ? helios() : sound()); }
   catch (e) { await stop(); labels(); status.textContent = e.message; } finally { running = false; }
 };
 async function sound() { // the same points as sound, for an oscilloscope
@@ -144,10 +154,16 @@ async function sound() { // the same points as sound, for an oscilloscope
     node.connect(output);
     await context.resume();
     seen = null;
-    direct = false; setLight(true); labels();
+    direct = false; if (!laserProfile()) setProfile('duo'); labels(); frame();
     status.textContent = `BlackHole 16ch · XYRVB sur 1–5 · audio à ${context.sampleRate / 1000} kHz`;
 }
-if ($('laser-leger')) $('laser-leger').onchange = () => { seen = null; document.querySelectorAll('.laser-seul').forEach(e => { e.hidden = !light_(); }); }; $('laser-leger')?.onchange();
+// The profile of this computer. Going back to the page alone puts the beam out.
+if ($('profil')) {
+  const box = $('profil'); box.replaceChildren(...Object.entries(PROFILES).map(([k, p]) => new Option(p.name, k))); box.value = PROFILES[localStorage.getItem('profil')] ? localStorage.getItem('profil') : 'html';
+  const show = () => { const p = profile(); $('profil-texte').textContent = PROFILES[p].about; document.querySelectorAll('.laser-seul').forEach(e => { e.hidden = !laserProfile(); }); document.querySelectorAll('.apercu-seul').forEach(e => { e.hidden = p !== 'helios'; }); document.querySelectorAll('.vignette-seule').forEach(e => { e.hidden = p !== 'duo'; }); };
+  box.addEventListener('change', async () => { localStorage.setItem('profil', profile()); seen = null; show(); if (!laserProfile() && context && !running) { running = true; try { await stop(); labels(); status.textContent = 'Sortie arrêtée'; } finally { running = false; } } frame(); });
+  show(); frame();
+}
 button.onclick = toggle(true); if (other) other.onclick = toggle(false);
 
 // Keep the preview alive when the renderer reuses a frame or Chrome throttles it.
@@ -171,32 +187,58 @@ function draw() {
   }
   g.clearRect(0, 0, w, h);
   if (!sweep) return;
-  const data = sweep.out;
-  const scale = Math.min(w, h) / 2;
+  // What Pont Helios says it sends to the laser, as long as it says so; else what is worked out here.
+  const back = echo && performance.now() - echo.at < 250, data = back ? echo.out : sweep.out;
+  const scale = source ? Math.min(w / 2 / .765, h / 2 / .58) : Math.min(w, h) / 2; // the race fills three quarters of the field of the laser
   const x = k => w / 2 + data[k] * scale;
   const y = k => h / 2 - data[k + 1] * scale;
-  const dots = view.value === 'points';
-  g.lineWidth = dpr;
-  g.lineCap = 'round';
-  for (let k = 0; k < data.length; k += 5) {
+  const dots = view.value === 'points' && !canvas.classList.contains('coin'), thick = dpr * (canvas.classList.contains('coin') ? 1.5 : 1.8), n = data.length;
+  // Lines of one colour and one light are one path: a sweep has some thirty of them. A screen shows a half value as a fifth of the light, a laser as a half: the values are bent back.
+  const ink = k => `rgb(${[2, 3, 4].map(c => Math.round(255 * clip(data[k + c], 0, 1) ** .4545)).join(',')})`, runs = [];
+  for (let k = 0; k < n; k += 5) {
     if (!isLit(data, k)) continue;
-    const c = `rgb(${data.subarray(k + 2, k + 5).map(v => 255 * clip(v, 0, 1)).join(',')})`;
-    if (dots || k < 5 || !isLit(data, k - 5)) {
-      g.fillStyle = c;
-      g.fillRect(x(k) - dpr / 2, y(k) - dpr / 2, dpr, dpr);
-    } else {
-      g.strokeStyle = c;
-      g.beginPath();
-      g.moveTo(x(k - 5), y(k - 5));
-      g.lineTo(x(k), y(k));
-      g.stroke();
-    }
+    const c = ink(k), last = runs.at(-1), from = Math.max(0, k - 5); // the colour of a point is there while the mirrors go to it
+    if (dots) { g.fillStyle = c; g.fillRect(x(k) - thick * .6, y(k) - thick * .6, thick * 1.2, thick * 1.2); }
+    else if (last && last.end === k - 5) { if (last.c === c) { last.path.lineTo(x(k), y(k)); last.end = k; } else { const path = new Path2D(); path.moveTo(x(k - 5), y(k - 5)); path.lineTo(x(k), y(k)); runs.push({ c, end: k, path }); } }
+    else { const path = new Path2D(); path.moveTo(x(from), y(from)); path.lineTo(x(k), y(k)); runs.push({ c, end: k, path }); }
   }
+  g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
+  for (const [width, alpha] of canvas.classList.contains('coin') ? [[thick, 1]] : [[thick * 4, .16], [thick, 1]]) { g.lineWidth = width; g.globalAlpha = alpha; for (const r of runs) { g.strokeStyle = r.c; g.stroke(r.path); } }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+// One round asked for, one given back. In a race the work is done by another thread; a round asked for while it is busy waits, and only the latest one.
+const rounds = new Rounds(); let planner = null, asked = 0, busy_ = false, next_ = null, clean = 0;
+if (source && typeof Worker === 'function') try { planner = new Worker(new URL('./laser-planner.js', import.meta.url), { type: 'module' }); planner.onmessage = ({ data: m }) => { busy_ = false; const n = next_; next_ = null; if (n) hand(n); if (m.n > clean) given(m.sweep); }; planner.onerror = e => { console.error('tour laser', e.message); planner = null; busy_ = false; next_ = null; }; } catch { planner = null; }
+const hand = m => { busy_ = true; planner.postMessage(m); };
+function ask(strokes, now, gone) {
+  const m = { n: ++asked, strokes, points: config.points, timing: timing(), now, fresh: !sweep };
+  if (!planner) return given(rounds.next(strokes, m), gone);
+  if (busy_) { m.fresh ||= !!next_?.fresh; next_ = m; } else hand(m);
+}
+function given(s, gone = []) {
+  sweep = s; const now = performance.now();
+  if (gone[0]) sweep.groups.push('après destruction · silhouettes ' + sweep.selected.filter(l=>l.category==='véhicule').length + ' · traits de débris ' + sweep.selected.filter(l=>l.category==='débris').length);
+  if(plannedAt) measuredHz=measuredHz ? measuredHz*.9 + 1000/(now-plannedAt)*.1 : 1000/(now-plannedAt);
+  plannedAt=now;
+  if(now-lastReport>250){report();lastReport=now;}
+  draw();
+  if (replay !== null && replay !== undefined) {
+      const t = (performance.now()-replay)/1000;
+      $('ab-state').textContent = t>=11.5 ? 'Comparaison terminée' : t%5.75 < .5 || (t%5.75>=3 && t%5.75<3.25) ? 'Repère noir' : t%5.75<3 ? 'Sans dwell' : 'Avec dwell';
+      if (t<11.5) return;
+      replay = null;
+    }
+  node?.port.postMessage({ points: sweep.out, pps: config.pps, continuous: motion?.value === 'line' });
 }
 
 export const heliosLaser = {
   beat,
-  get display() { return !light_() || !['roadpods', 'decor'].includes(source?.value); }, // is the display sent with the picture
+  get gauges() { return false; }, // The current laser profile dedicates the sweep to the race.
+  get active() { return !source || profile() === 'helios' || profile() === 'duo' && !!node; }, // is a beam worked out at all
+  get apart() { return profile() === 'duo' && !!node; }, // does it need a drawing of its own, beside the one on the screen
+  get last() { return { sweep, echo }; }, // for the tests
+  changed: frame,
   lock(locked) {
     for (const id of ['laser-points', 'laser-hz', 'laser-kpps', 'laser-preset', 'laser-fast', 'laser-clean', ...timingIds]) {
       const control = $(id);
@@ -206,11 +248,11 @@ export const heliosLaser = {
   update(frame, hud = [], gone = []) {
     if (!frame) {
       if (seen) node?.port.postMessage(null);
-      latest = seen = sweep = null;
+      latest = seen = sweep = null; clean = asked; next_ = null;
       draw();
       return;
     }
-    if (source && !light_()) { if (sweep) { if (seen) node?.port.postMessage(null); latest = seen = sweep = null; draw(); } return; } // the full drawing is not for a laser: nothing to plan
+    if (!this.active) { if (sweep) { if (seen) node?.port.postMessage(null); latest = seen = sweep = null; clean = asked; next_ = null; draw(); } return; } // nobody looks at a beam: nothing to plan
     const now = performance.now();
     const { pps, points } = config;
     const fresh = film.add(frame, now, f => f.view ? { ...f, strokes: steady.pass(f.strokes, f.view) } : f); // each step of the race, kept with its time
@@ -220,11 +262,8 @@ export const heliosLaser = {
     seen = frame;
     const roadOnly = source?.value === 'roadpods';
     const shot = samples ? null : film.at(beat.aim ?? now - 12), base = shot ? shot.now : frame;
-    const roadFrame = roadOnly ? {...base,strokes:base.strokes.filter(s =>
-      /^pod\/(?:[0-9]|1[01])$/.test(s.group) ||
-      s.group==='rive' && s.longitudinal!==false ||
-      s.group==='laser-traverse' || s.group==='laser-porte' || s.group==='laser-crete' || s.group==='loin' && s.crest || s.group==='laser-relief' || s.group==='laser-danger' || s.group==='laser-mur' || s.group==='laser-objet' || s.group==='fx'
-    )} : base;
+    const noText = { ...base, strokes: base.strokes.filter(s => !s.finishText && s.group !== 'finish-text') };
+    const roadFrame = roadOnly ? { ...noText, strokes: roadScene(noText.strokes) } : noText;
     if (shot?.then) roadFrame.strokes = between(shot.then.strokes.filter(s => s.group !== 'fx'), roadFrame.strokes, shot.f); // the picture of the very moment of this sweep
     const selected = source?.value === 'decor'
       ? roadFrame.strokes.filter(s => !s.group.startsWith('pod/') && s.group !== 'fx')
@@ -237,10 +276,10 @@ export const heliosLaser = {
         ? (s.priority || 0) + (s.group.startsWith('pod/') ? 1 : 0)
         : s.group?.startsWith('pod/') ? 2 : s.group === 'fx' ? 1 : 0,
     }));
-    if (source?.value !== 'decor' && !roadOnly) {
+    {
       for (const line of hud) {
         if (!line.p || line.p.length < 2) continue;
-        strokes.push({ p: line.p, c: line.c || [1, 1, 1], i: line.i ?? 1, priority: 1, category: 'interface' });
+        strokes.push({ i: 1, priority: 1, ...line, c: line.c || [1, 1, 1], p: extent > 1 ? line.p.map(([x, y]) => [x / extent, y / extent]) : line.p, category: 'interface' });
       }
     }
     for (let i = 0; i < selected.length; i++) {
@@ -253,18 +292,7 @@ export const heliosLaser = {
       strokes[i].category = selected[i].group === 'fx' ? 'effets' : selected[i].group.startsWith('pod/') ? 'véhicule' : 'décor';
     }
     if ($('laser-miroirs')?.checked) for (const l of strokes) if (l.group) Object.assign(l, tone(l)); // one scale of light for the laser
-    { // a line that was not there comes up in a tenth of a second
-      const old = sweep?.path, at = follow(strokes, old); strokes.forEach((l, i) => { l.born = at[i] >= 0 ? old[at[i]].born ?? now - 200 : old ? now : now - 200; const up = Math.min(1, .3 + (now - l.born) / 130); l.i = (l.i ?? 1) * up; if (l.level !== undefined) l.level *= up; }); }
-    sweep = planLaser(strokes, points, {...timing(), previous:sweep?.selected, order:sweep?.path, pace:sweep?.step});
-    if (gone[0]) sweep.groups.push('après destruction · silhouettes ' + sweep.selected.filter(l=>l.category==='véhicule').length + ' · traits de débris ' + sweep.selected.filter(l=>l.category==='débris').length);
-    const data = sweep.out;
-    for (const k of [0, data.length - 5]) data.fill(0, k + 2, k + 5);
-    sweep.lit = 0;
-    for (let i = 0; i < data.length; i += 5) sweep.lit += Number(isLit(data, i));
-    if(plannedAt) measuredHz=measuredHz ? measuredHz*.9 + 1000/(now-plannedAt)*.1 : 1000/(now-plannedAt);
-    plannedAt=now;
-    if(now-lastReport>250){report();lastReport=now;}
-    draw();
+    ask(strokes, now, gone);
     if (samples) {
       for (const corner of [0,1]) {
         const r = planLaser(strokes,500,{corner,endpoint:0,blankBefore:2,blankAfter:1});
@@ -279,12 +307,5 @@ export const heliosLaser = {
         samples = null;
       }
     }
-    if (replay !== null && replay !== undefined) {
-      const t = (now-replay)/1000;
-      $('ab-state').textContent = t>=11.5 ? 'Comparaison terminée' : t%5.75 < .5 || (t%5.75>=3 && t%5.75<3.25) ? 'Repère noir' : t%5.75<3 ? 'Sans dwell' : 'Avec dwell';
-      if (t<11.5) return;
-      replay = null;
-    }
-    node?.port.postMessage({ points: data, pps, continuous: motion?.value === 'line' });
   },
 };
