@@ -22,3 +22,17 @@ export function mergeXbox(pc,pad) {
  if(!pc.thrust&&!pc.brake&&!pc.lever)result.lever=pad.lever;
  return result;
 }
+// The engine keeps a boost going until the thrust drops. With the pad it lasts only while its button is held:
+// after the release the thrust is dropped until the engine says the boost is over, however late its state arrives.
+export class BoostHold {
+ constructor(){this.mine=false;this.quiet=0;}
+ // c: the controls of this instant; boosting: what the engine last said. Answers whether the thrust must drop.
+ cut(c,boosting) {
+  if(c.padBoost){this.mine=true;this.quiet=0;return false;}
+  if(c.boost)this.mine=false; // the keyboard has taken the boost over
+  if(!this.mine)return false;
+  if(boosting){this.quiet=0;return true;}
+  if(++this.quiet>30)this.mine=false; // half a second without a boost: nothing left to stop
+  return false;
+ }
+}

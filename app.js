@@ -1,11 +1,11 @@
-import { xboxInput } from './xbox-controls.js';
+import { xboxInput, BoostHold } from './xbox-controls.js';
 import { heliosLaser } from './laser-helios.js'; import { light, profile, setProfile, PROFILES } from './mode.js'; import { gauges, reading } from './jauges.js';
 import createSim from './sim.js';
 import { Scene3D } from './render3d.js';
 import { Track } from './track.js';
 import { Decor } from './decor.js';
 import { guides } from './guides.js';
-import { HighCamera, BackCamera, WreckCamera, OrbitCamera, CockpitCamera, pilotFrame, fieldAngle, fieldPercent, SLED, TILT } from './camera.js'; import { Board } from './panneau.js'; import { poses, fit, ROW } from './rig.js';
+import { HighCamera, FarCamera, BackCamera, WreckCamera, OrbitCamera, CockpitCamera, pilotFrame, fieldAngle, fieldPercent, SLED, TILT } from './camera.js'; import { Board } from './panneau.js'; import { poses, fit, ROW } from './rig.js';
 import { Vectrex } from './vectrex.js';
 import { Party } from './net.js'; import { Host, join as reach_, possible } from './liaison.js';
 import { GAME_FILES as WANTED, MOST, fingerprint, pack } from './shared.js';
@@ -128,7 +128,7 @@ function enliven(r) {
 const people = r => { const ray = r.effects.ray; r.arrivee = troupe && r.board?.corners ? new Arrivee({ ray, outline: r.outline, count: r.count, gate: r.board.corners, troupe, track: r.track, level: LEVELS[busyness], decor: r.decor }) : null; };
 function look(r) { // the camera and the pods after a step, from the engine or from above
   const v = r.sim._web_view() >> 2; r.before = r.view; r.view = new Float32Array(r.fleet ? 160 + ROW * 12 : 160); r.view.set(r.sim.HEAPF32.subarray(v, v + 160)); if (r.fleet) r.view.set(poses(r.sim, r.fleet, r.pods, spread), 160);
-  if (high && !cockpit) r.view = (r.camera ??= new HighCamera(r.sim, r.outline)).view(r.view); else if (!cockpit && r.fleet && BEHIND.includes(r.sim._web_camera())) { const last = r.before?.length === r.view.length ? r.before : r.view; r.view = (r.stand ??= new BackCamera(r.sim)).view(r.view, r.fleet.models[r.fleet.skins[Math.max(0, r.pods[0])] ?? 0], last.subarray(160, 160 + ROW), Math.max(0, (r.sim._web_frame() - (r.seen ?? 0)) * STEP), !!r.state?.[S.dead]); } else r.stand = null;
+  if (high && !cockpit) r.view = beam?.shown ? (r.camera ??= new HighCamera(r.sim, r.outline)).view(r.view) /* the tall glass of the Vectrex keeps the raised view */ : (r.distant ??= new FarCamera(r.sim)).view(r.view, Math.max(0, (r.sim._web_frame() - (r.seen ?? 0)) * STEP)); else if (!cockpit && r.fleet && BEHIND.includes(r.sim._web_camera())) { const last = r.before?.length === r.view.length ? r.before : r.view; r.view = (r.stand ??= new BackCamera(r.sim)).view(r.view, r.fleet.models[r.fleet.skins[Math.max(0, r.pods[0])] ?? 0], last.subarray(160, 160 + ROW), Math.max(0, (r.sim._web_frame() - (r.seen ?? 0)) * STEP), !!r.state?.[S.dead]); } else r.stand = null;
   if (r.effects) { const now = r.sim._web_frame(), count = r.state?.[S.racers] || 1, dt = (now - r.seen) * STEP, fell = wrecks(r.sim); r.effects.crew.write(r.view, count); r.view = (r.farewell ??= new WreckCamera(r.sim)).view(r.view, r.before, !!r.state?.[S.dead] && !r.state[S.finished] && r.sim.HEAPF32[(r.sim._web_fx(r.sim._web_slot()) >> 2) + 7] !== 2 /* a cockpit alone, taken back to the track: nothing to look at from afar */, fell.filter(w => w.craft === 0 && !w.spent && w.age < 12).map(w => w.x), r.effects.crafts[0].v || [0, 0, 0], Math.max(0, dt)); if (around && !r.farewell.on) r.view = (r.orbit ??= Object.assign(new OrbitCamera(r.sim), { lens: +localStorage.getItem('champ') || null })).view(r.view, r.before, Math.max(0, dt), null, (pilotFrame(r.view, r.effects.model(r.who || 0), r.who || 0)?.head || r.effects.cabin(r.view, r.who || 0)), r.who || 0); else r.orbit = null; if (r.orbit) r.orbit.close = Math.max(.35, (pilotFrame(r.view, r.effects.model(r.who || 0), r.who || 0)?.radius || .2) * 1.65); const sled = !around && !r.farewell.on && r.effects.fallen.of(0); if (sled) r.view = (r.sled ??= new OrbitCamera(r.sim, SLED)).view(r.view, r.before, Math.max(0, dt), sled.x); else r.sled = null; if (dt > 0) { r.seen = now; r.effects.step(dt, r.view, r.sim.HEAPF32.subarray(r.sim._web_fx(r.sim._web_slot()) >> 2, (r.sim._web_fx(r.sim._web_slot()) >> 2) + FX * 12), count, fell, hits(r.sim, r.effects.serial, r.effects.blown)); if (r.arrivee) r.effects.trample(r.arrivee.step(dt, r.view, count, i => r.effects.model(i), i => r.effects.crafts[i].gone, Math.max(1, (r.state?.[S.lap] ?? 0) + 1)), troupe); } else r.effects.again(r.view, count); if (cockpit && !r.farewell.on && !sled) r.view = (r.cockpit ??= new CockpitCamera()).view(r.view, r.effects.model(0)); r.effects.plain = light(); r.fx = r.effects.draw(r.view); r.fx.around = horizon; r.fx.crowd = r.arrivee?.draw(r.view) || []; if (r.board && r.state) r.fx.lines.push(...r.board.lines([r.view[9], r.view[10], r.view[11]], { time: r.state[S.time], lap: Math.min(r.state[S.laps], Math.max(1, r.state[S.lap] + 1)), laps: r.state[S.laps], place: r.state[S.rank], racers: r.state[S.racers] })); r.fxLaser = null; if (heliosLaser.apart) { r.fxLaser = { ...r.fx, ...r.effects.sketch(r.view) }; r.fxLaser.lines.push(...r.fx.lines.filter(l => l.sign)); } const me = r.sim._web_slot(); r.hunters = new Set(r.effects.crafts.flatMap((c, k) => c.state?.[29] ? [k === 0 ? me : k <= me ? k - 1 : k] : [])); } r.before ??= r.view;
 }
 const shown = (i, n) => i >= n - (style === 'polygones' ? 2 : 1); // of several steps between two pictures only the last is seen; the polygons slide between the last two
@@ -337,29 +337,25 @@ function showKeys() { $('keys').replaceChildren(...Object.entries(ACTIONS).map((
 controls.changed = showKeys; $('keysreset').onclick = () => { binding = null; controls.reset(); }; $('mouse').onchange = e => { controls.useMouse = e.target.checked; e.target.blur(); }; $('pad').textContent = PAD;
 // The game's four views, in the order of its own key: behind and close, between the engines, at ground level, behind and far. The one asked for is reached by pressing that key for the player, so a race stays the same for everyone.
 const VIEWS = [1, 4, 5, 2]; /* those that show one's own craft from behind: BEHIND, above */ let camera = VIEWS.includes(+localStorage.getItem('camera')) ? +localStorage.getItem('camera') : 1, settle = 0;
-let around = false, auto = false, cockpit = false; // auto: the autopilot flies, whatever the view; around (key 6): one looks from wherever one likes
+let around = false, auto = false, autoBefore = false, cockpit = false; // auto: the autopilot flies, whatever the view; around (key 6): one looks from wherever one likes
 function another() { // key N, in that view: the next craft of the race, then one's own again
   const count = Math.min(12, race.state?.[S.racers] || 1); race.who = ((race.who || 0) + 1) % count; race.told_ = performance.now(); race.read = -1; }
 function setAuto(on, free = on) { auto = on; around = on && free; if (around) cockpit = false; $('autopilote').checked = on; if (race) { race.who = 0; race.named = false; race.told_ = on ? performance.now() : 0; race.read = -1; } $('camera').value = cockpit ? 'cockpit' : around ? 'libre' : high ? 'haut' : String(camera); if (!around) document.exitPointerLock?.(); }
 // The angle of the free view: wider, tighter, or as the game has it. Kept from one race to the next.
 function fieldLabel(angle) { return Math.round(fieldPercent(angle)) + ' % · ' + Math.round(angle) + '°'; }
 function lens(step) { const v = race.orbit.zoom(step); if (step === null) localStorage.removeItem('champ'); else localStorage.setItem('champ', v); $('champ').value = fieldPercent(v); $('champ').nextElementSibling.textContent = fieldLabel(v); race.lens_ = performance.now(); race.lensed = fieldLabel(v); }
-function setCamera(v) { if (v === 'cockpit') { if (around) setAuto(true, false); cockpit = true; setHigh(false); return; } cockpit = false; if (v === 'libre') { if (around) setAuto(false); else setAuto(true); return; } if (around) setAuto(true, false); /* another view, the autopilot flies on */ if (v !== 'haut') { camera = +v; localStorage.setItem('camera', camera); } setHigh(v === 'haut'); }
-function views(c) { const now = race.sim._web_camera(), t = performance.now(), lag = race.net ? 150 + 2 * race.net.rtt : 40; if (c.camera) { cockpit = false; camera = VIEWS[(VIEWS.indexOf(camera) + 1) % 4]; localStorage.setItem('camera', camera); setHigh(false); settle = t + lag + 100; } else if (now !== camera && VIEWS.includes(now) && t > settle) { c.camera = true; settle = t + lag; } return c; }
-let padBoostHeld = false;
+function setCamera(v) { if (v === 'cockpit') { if (around) setAuto(true, false); cockpit = true; setHigh(false); return; } cockpit = false; if (v === 'libre') { if (around) setAuto(false); else { autoBefore = auto; setAuto(true); } return; } if (around) setAuto(true, false); /* another view, the autopilot flies on */ if (v !== 'haut') { camera = +v; localStorage.setItem('camera', camera); } setHigh(v === 'haut'); }
+function views(c) { const now = race.sim._web_camera(), t = performance.now(), lag = race.net ? 150 + 2 * race.net.rtt : 40, wanted = high && !cockpit && !beam?.shown ? 2 : camera; /* view 5 stands further back on the line of view 4 */ if (c.camera) { cockpit = false; camera = VIEWS[(VIEWS.indexOf(camera) + 1) % 4]; localStorage.setItem('camera', camera); setHigh(false); settle = t + lag + 100; } else if (now !== wanted && VIEWS.includes(now) && t > settle) { c.camera = true; settle = t + lag; } return c; }
+const padBoost = new BoostHold();
 const bits = () => { const c = controls.read();
   if (c.padCamera) {
     const order = [...VIEWS, 'haut', 'libre', 'cockpit'];
     const current = cockpit ? 'cockpit' : around ? 'libre' : high ? 'haut' : camera;
     setCamera(order[(order.indexOf(current) + 1) % order.length]);
+    if (current === 'libre' && !autoBefore) setAuto(false); // the free view lent the craft to the autopilot: it gives it back
     c.camera = false;
   }
-  // The original engine latches boost. A single existing brake command cancels
-  // only the boost initiated with the pad, without changing keyboard semantics.
-  if (padBoostHeld && !c.padBoost && !c.boost && race?.state?.[S.boosting]) {
-    c.brake = true; c.thrust = false; c.lever = 0;
-  }
-  padBoostHeld = !!c.padBoost;
+  if (!auto && padBoost.cut(c, !!race?.state?.[S.boosting])) { c.thrust = false; c.lever = 0; }
  if (!auto) return pack(views(c)); /* after the line too: the autopilot has the craft only as long as nobody touches anything (rivals.c) */ if (!around) return pack({ auto: true, camera: views({ camera: c.camera }).camera, respawn: c.respawn }); /* the views of the game, while the autopilot flies */ if (race.orbit) { const now = performance.now(), dt = Math.min(.1, (now - (race.turned_ ?? now)) / 1000); race.turned_ = now; race.orbit.steer(c.steer * 1.9, c.pitch * 1.2, (c.thrust - c.brake) * 1.6 + (c.boost ? 1.6 : 0) - (c.slide ? 1.6 : 0), dt); } if (c.camera) { setAuto(true, false); return pack({ auto: true, camera: views({}).camera }); } return pack({ auto: true, respawn: c.respawn }); },
    sendInput = sim => sim._web_input_bits(bits());
 

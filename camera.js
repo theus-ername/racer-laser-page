@@ -26,6 +26,16 @@ export class HighCamera {
     out.set([...r, ...f, ...u, ...at]); return out;
   }
 }
+// View 5: the far camera of the game, view 4, moved straight back along its own sight. Same heading, same tilt, the craft at the same place in the picture, only smaller. Never through rock nor under the ground.
+export const FAR = 14; // units behind view 4
+export class FarCamera {
+  constructor(sim) { this.sim = sim; this.k = null; }
+  view(raw, dt) {
+    const F = [raw[3], raw[4], raw[5]], e = [raw[9], raw[10], raw[11]], free = this.sim._web_raycast(...e, -F[0], -F[1], -F[2], FAR + 3), want = free < 0 ? FAR : Math.max(0, Math.min(FAR, free - 2.5));
+    this.k = this.k === null ? want : Math.min(want, this.k + 30 * dt); // a rock behind: at once closer, gently back
+    const out = raw.slice(), at = e.map((v, i) => v - F[i] * this.k), low = this.sim._web_raycast(at[0], at[1], at[2] + 6, 0, 0, -1, 9); if (low >= 0 && low < 8.5) at[2] += 8.5 - low; out.set(at, 9); return out;
+  }
+}
 // Behind the craft, the camera of the game stands where its own craft asked for it. The close one cut a third of the largest ones off: their engines swing wide, their cockpit hangs low. Here it steps back along its own
 // sight, just enough to have the whole craft in the picture, driver and all, and never through rock. It goes at once and comes back slowly: nothing pumps.
 export const FRAME = { x: .9, y: .66, most: 30, there: .16, home: 1.6 }; // share of a 4:3 picture the craft may fill, in half-widths; the furthest it may step back; seconds to go, and to come back
