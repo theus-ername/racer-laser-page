@@ -16,7 +16,7 @@ export function xboxInput(p) {
 }
 export function mergeXbox(pc,pad) {
  if(!pad)return pc;
- const result={...pc};
+ const result={...pc,padBoost:!!pad.boost,padCamera:!!pad.camera};
  for(const k of ['boost','brake','special','lookBack','repair','rollLeft','rollRight','camera','slide','respawn','thrust'])result[k]=pc[k]||pad[k];
  result.steer=pc.steer||pad.steer;result.pitch=pc.pitch||pad.pitch;
  if(!pc.thrust&&!pc.brake&&!pc.lever)result.lever=pad.lever;

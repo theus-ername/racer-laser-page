@@ -346,7 +346,21 @@ function fieldLabel(angle) { return Math.round(fieldPercent(angle)) + ' % · ' +
 function lens(step) { const v = race.orbit.zoom(step); if (step === null) localStorage.removeItem('champ'); else localStorage.setItem('champ', v); $('champ').value = fieldPercent(v); $('champ').nextElementSibling.textContent = fieldLabel(v); race.lens_ = performance.now(); race.lensed = fieldLabel(v); }
 function setCamera(v) { if (v === 'cockpit') { if (around) setAuto(true, false); cockpit = true; setHigh(false); return; } cockpit = false; if (v === 'libre') { if (around) setAuto(false); else setAuto(true); return; } if (around) setAuto(true, false); /* another view, the autopilot flies on */ if (v !== 'haut') { camera = +v; localStorage.setItem('camera', camera); } setHigh(v === 'haut'); }
 function views(c) { const now = race.sim._web_camera(), t = performance.now(), lag = race.net ? 150 + 2 * race.net.rtt : 40; if (c.camera) { cockpit = false; camera = VIEWS[(VIEWS.indexOf(camera) + 1) % 4]; localStorage.setItem('camera', camera); setHigh(false); settle = t + lag + 100; } else if (now !== camera && VIEWS.includes(now) && t > settle) { c.camera = true; settle = t + lag; } return c; }
-const bits = () => { const c = controls.read(); if (!auto) return pack(views(c)); /* after the line too: the autopilot has the craft only as long as nobody touches anything (rivals.c) */ if (!around) return pack({ auto: true, camera: views({ camera: c.camera }).camera, respawn: c.respawn }); /* the views of the game, while the autopilot flies */ if (race.orbit) { const now = performance.now(), dt = Math.min(.1, (now - (race.turned_ ?? now)) / 1000); race.turned_ = now; race.orbit.steer(c.steer * 1.9, c.pitch * 1.2, (c.thrust - c.brake) * 1.6 + (c.boost ? 1.6 : 0) - (c.slide ? 1.6 : 0), dt); } if (c.camera) { setAuto(true, false); return pack({ auto: true, camera: views({}).camera }); } return pack({ auto: true, respawn: c.respawn }); },
+let padBoostHeld = false;
+const bits = () => { const c = controls.read();
+  if (c.padCamera) {
+    const order = [...VIEWS, 'haut', 'libre', 'cockpit'];
+    const current = cockpit ? 'cockpit' : around ? 'libre' : high ? 'haut' : camera;
+    setCamera(order[(order.indexOf(current) + 1) % order.length]);
+    c.camera = false;
+  }
+  // The original engine latches boost. A single existing brake command cancels
+  // only the boost initiated with the pad, without changing keyboard semantics.
+  if (padBoostHeld && !c.padBoost && !c.boost && race?.state?.[S.boosting]) {
+    c.brake = true; c.thrust = false; c.lever = 0;
+  }
+  padBoostHeld = !!c.padBoost;
+ if (!auto) return pack(views(c)); /* after the line too: the autopilot has the craft only as long as nobody touches anything (rivals.c) */ if (!around) return pack({ auto: true, camera: views({ camera: c.camera }).camera, respawn: c.respawn }); /* the views of the game, while the autopilot flies */ if (race.orbit) { const now = performance.now(), dt = Math.min(.1, (now - (race.turned_ ?? now)) / 1000); race.turned_ = now; race.orbit.steer(c.steer * 1.9, c.pitch * 1.2, (c.thrust - c.brake) * 1.6 + (c.boost ? 1.6 : 0) - (c.slide ? 1.6 : 0), dt); } if (c.camera) { setAuto(true, false); return pack({ auto: true, camera: views({}).camera }); } return pack({ auto: true, respawn: c.respawn }); },
    sendInput = sim => sim._web_input_bits(bits());
 
 // ---------- drawing ----------
