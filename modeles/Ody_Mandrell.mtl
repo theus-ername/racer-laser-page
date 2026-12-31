@@ -1,0 +1,32 @@
+newmtl T_96a0ac
+Kd 0.588235 0.627451 0.674510
+illum 1
+
+newmtl T_e0e6e2
+Kd 0.878431 0.901961 0.886275
+illum 1
+
+newmtl T_e2483e
+Kd 0.886275 0.282353 0.243137
+illum 1
+
+newmtl T_d6ceb4
+Kd 0.839216 0.807843 0.705882
+illum 1
+
+newmtl T_d6c496
+Kd 0.839216 0.768627 0.588235
+illum 1
+
+newmtl T_aacdcd
+Kd 0.666667 0.803922 0.803922
+illum 1
+
+newmtl T_aeb6c1
+Kd 0.682353 0.713725 0.756863
+illum 1
+
+newmtl T_a973ea
+Kd 0.662745 0.450980 0.917647
+illum 1
+

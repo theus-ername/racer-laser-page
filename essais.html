@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Racer Helios · banc de contrôle</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Banc de contrôle d'effets vectoriels sur un module de course : un réglage et des couleurs par effet, collisions avec un autre pod, réacteurs à arracher un par un, câbles physiques, explosions, chutes de débris, mesures. Ralenti, image par image et caméra libre.">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<style>
+:root { color-scheme: dark; font: 14px/1.45 system-ui, sans-serif } body { margin: 0; background: #101216; color: #e6eaee; display: grid; grid-template-columns: 350px 1fr; height: 100vh; overflow: hidden }
+aside { padding: 16px; overflow: auto; border-right: 1px solid #242a31 } h1 { font-size: 17px; margin: 0 0 10px } h2 { font-size: 13px; margin: 18px 0 6px; color: #9aa6b2 } label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 } p { color: #9aa6b2; margin: 8px 0 } .row { display: flex; flex-wrap: wrap; gap: 6px }
+button, select { background: #1b2026; color: inherit; border: 1px solid #323a43; border-radius: 6px; padding: 6px 10px; font: inherit } button:hover { border-color: #5b6874 } button[aria-pressed=true] { background: #f2b45c; color: #101216; border-color: #f2b45c } button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #f2b45c; outline-offset: 2px } button:disabled { opacity: .4 }
+input[type=number] { width: 92px; padding: 4px; background: #1b2026; border: 1px solid #323a43; border-radius: 5px; color: inherit; text-align: right }
+#laser-preview { pointer-events: none; background: #050608 }
+input[type=range] { accent-color: #f2b45c; width: 128px }
+#ajouts label.moved span { color: #f2b45c } #ajouts select { padding: 4px 8px } #ajouts output { color: #9aa6b2; font-size: 13px } #ajouts details { border: 0 } #ajouts details label { padding-left: 14px } .cote { display: flex; align-items: center; gap: 6px } .cote output { width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: #9aa6b2 } button.fort { background: #f2b45c; color: #101216; border-color: #f2b45c }
+details { border-top: 1px solid #242a31 } details:last-of-type { border-bottom: 1px solid #242a31 } summary { cursor: pointer; padding: 8px 2px; display: flex; justify-content: space-between; align-items: center; gap: 8px } summary::before { content: '›'; color: #9aa6b2; transition: transform .15s; width: 10px } details[open] summary::before { transform: rotate(90deg) } summary b { flex: 1; font-weight: 500 } summary i { font-style: normal; color: #f2b45c; font-size: 12px }
+details label { padding-left: 14px; font-size: 13px } details output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: #9aa6b2 } details label.moved output { color: #f2b45c } details .row { padding: 2px 0 10px 14px } .teinte input { width: 44px; height: 26px; padding: 2px; background: #1b2026; border: 1px solid #323a43; border-radius: 6px; cursor: pointer } .teinte.moved input { border-color: #f2b45c } .pastilles { display: flex; gap: 3px } .pastilles i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #323a43 } details button { padding: 3px 9px; font-size: 12px }
+main { position: relative; min-width: 0; touch-action: none; cursor: grab } canvas { position: absolute; inset: 0; width: 100%; height: 100% } #lit { position: absolute; left: 14px; bottom: 12px; color: #9aa6b2; font-variant-numeric: tabular-nums; pointer-events: none }
+#mesures { position: absolute; right: 12px; top: 12px; margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 14px; background: #101216cc; border: 1px solid #242a31; border-radius: 8px; padding: 10px 14px; pointer-events: none; font-variant-numeric: tabular-nums } #mesures dt { color: #9aa6b2 } #mesures dd { margin: 0; text-align: right }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr } main { order: -1 } aside { border: 0 } #mesures { font-size: 12px; padding: 6px 10px } }
+</style></head><body>
+<aside><h1>Banc de contrôle</h1>
+<label>Pod <select id="pod"></select></label>
+<label>Rendu <select id="rendu"><option value="vecteur">Vectoriel</option><option value="polygones">Polygones</option></select></label>
+<label>Style des effets <select id="style"><option value="n64">D'après l'original</option><option value="avant">Ancien, pour comparer</option></select></label>
+<h2>Collision avec un autre pod</h2>
+<label>Autre pod <select id="autre"></select></label>
+<label>Type de choc <select id="genre"></select></label>
+<label>Vitesse du choc <span class="cote"><input type="range" id="force" min="20" max="700" step="10" value="220"><output id="force-o"></output></span></label>
+<label>Suites <select id="suites"></select></label>
+<label>Ralentir au moment du choc <input type="checkbox" id="loupe" checked></label>
+<label>Recommencer en boucle <input type="checkbox" id="boucle"></label>
+<div class="row"><button id="lancer" class="fort">Lancer le choc</button><button id="arreter">Retirer l'autre pod</button></div>
+<h2>Sortie laser · Helios</h2>
+<label>Points par balayage <input id="laser-points" type="number" min="64" max="4095" value="500"></label>
+<label>Balayages/s <input id="laser-hz" type="number" min="0.1" max="240" step="any" value="40"></label>
+<label>Débit en kpps <input id="laser-kpps" type="number" min="1" max="65.5" step="any" value="20"></label>
+<label>Mouvement XY <select id="laser-motion"><option value="line">Continu</option><option value="hold">Par paliers</option></select></label><label>Tracé <select id="laser-view"><option value="scene">Banc vectoriel</option><option value="signal">Flux XYRVB · traits</option><option value="points">Flux XYRVB · points</option></select></label>
+<div class="row"><button id="laser-preset">1 000 pts · 20 Hz</button><button id="laser-fast">500 pts · 40 Hz</button><button id="laser20" class="fort">Connecter à Pont Helios</button></div>
+<div class="row" style="margin-top:6px"><button id="laser-audio" title="Les mêmes points en son, X Y rouge vert bleu sur BlackHole 16ch, pour un oscilloscope">Sortie audio (oscilloscope)</button></div>
+<label>Trajet pour vrais miroirs (laser) <input id="laser-miroirs" type="checkbox" checked></label>
+<label>Effets comme sur le laser <input id="laser-effets" type="checkbox" checked></label>
+<label>Dwell aux angles · points <input id="laser-corner" type="number" min="0" max="12" value="1"></label>
+<label>Dwell aux extrémités · points <input id="laser-endpoint" type="number" min="0" max="12" value="0"></label>
+<label>Blanking avant trait · points <input id="laser-blank-before" type="number" min="0" max="12" value="2"></label>
+<label>Blanking après trait · points <input id="laser-blank-after" type="number" min="0" max="12" value="1"></label>
+<button id="laser-clean">Tracé sobre · 20 kpps / 40 Hz</button>
+<button id="laser-ab">Comparer le choc · sans puis avec dwell</button><p id="ab-state"></p>
+<p id="laser-timing"></p>
+<p id="laser-budget" aria-live="polite"></p>
+<p id="laser-status" role="status">Sortie arrêtée</p>
+<button id="audit-pods">Tester vrille et destruction · 12 pods</button><p id="audit-state"></p><h2>Explosions</h2>
+<label>Hauteur <span class="cote"><input type="range" id="hauteur" min="0" max="40" value="6"><output id="hauteur-o"></output></span></label>
+<div class="row"><button data-boum=".22">Petite</button><button data-boum=".5">Moyenne</button><button data-boum="1">Grande</button><button id="boum-mur">Contre le mur</button></div>
+<div class="row" style="margin-top:6px"><button id="boum-moteur">Un réacteur</button><button id="tout">Le pod entier</button><button id="boum-deux">Les deux pods</button></div>
+<h2>Feux d'artifice</h2>
+<label>Famille <select id="famille"><option value="0">Au hasard, comme en course</option></select></label>
+<div class="row"><button id="feu-air" class="fort">Éclater en l'air</button><button id="feu-sol">Impact au sol</button><button id="feu-chaine">Réaction en chaîne</button></div>
+<h2>Débris au sol</h2>
+<div class="row"><button data-chute="0">Un éclat</button><button data-chute="1">Une pièce</button><button data-chute="2">Une grosse pièce</button><button data-chute="3">Un réacteur</button></div>
+<h2>Étoiles, particules et flammes</h2>
+<p>Curseur à 0 : coupé. Double clic : valeur de départ. Une course ouverte dans une autre fenêtre prend ces choix aussitôt.</p>
+<div id="ajouts"></div>
+<h2>Réacteurs</h2>
+<div class="row" id="moteurs"></div>
+<div class="row" style="margin-top:6px"><button id="mur">Contre le mur</button><button id="heurt">L'un contre l'autre</button></div>
+<label>Vrille sans fin <input type="checkbox" id="vrille"></label>
+<div class="row"><button id="remettre">Remettre les pods à neuf</button></div>
+<h2>États</h2>
+<label>Poussée <input type="range" id="poussee" min="0" max="100" value="80"></label>
+<div class="row"><button id="boost" aria-pressed="false">Boost</button><button id="courant" aria-pressed="true">Courant</button><button id="flamme" aria-pressed="false">Flamme latérale</button><button id="feug" aria-pressed="false">Feu à gauche</button><button id="feud" aria-pressed="false">Feu à droite</button></div>
+<h2>Mouvement et caméra</h2>
+<label>Vitesse <input type="range" id="vitesse" min="0" max="700" value="250"></label>
+<label>Virages <input type="checkbox" id="bouge" checked></label>
+<label>Accélère puis freine <input type="checkbox" id="allure" checked></label>
+<label>Suivre <select id="suivre"><option value="pod">Le pod</option><option value="choc">Le choc</option><option value="debris">Le réacteur arraché</option></select></label>
+<label>Caméra tournante <input type="checkbox" id="orbite"></label>
+<label>Temps <select id="temps"><option value="1">Normal</option><option value=".25">Ralenti 1/4</option><option value=".05">Ralenti 1/20</option><option value="0">Arrêté</option></select></label>
+<div class="row"><button id="pas">Avancer d'une image</button></div>
+<h2>Réglages de chaque effet</h2>
+<p>Au départ, ce sont tes valeurs du 29 décembre. 1 est l'original du jeu, 0 coupe l'effet. Réglages et couleurs sont gardés dans ce navigateur. Une course ouverte dans une autre fenêtre les prend aussitôt.</p>
+<div id="reglages"></div>
+<div class="row" style="margin-top:10px"><button id="copier">Copier les réglages</button><button id="coller">Coller</button><button id="origine">Tout par défaut</button><button id="n64">Comme l'original</button></div>
+<p id="note" role="status"></p>
+<label>Densité générale <select id="densite"><option value="aucun">Aucun effet</option><option value="leger">Légère</option><option value="normal" selected>Normale</option><option value="dense">Dense</option></select></label>
+<p>Glisse pour tourner autour du pod, molette pour t'approcher. Aucun fichier du jeu n'est nécessaire ici. En salle à plusieurs, les réglages de « Réacteurs arrachés » restent aux valeurs par défaut : la course doit être la même pour tous.</p>
+<p><a href="index.html" style="color:#f2b45c">Retour à la course</a></p></aside>
+<main><canvas id="vec"></canvas><canvas id="gl" hidden></canvas><canvas id="laser-preview" hidden aria-label="Aperçu du flux XYRVB"></canvas>
+<dl id="mesures"><dt>Images par seconde</dt><dd id="m-fps">–</dd><dt>Physique</dt><dd id="m-phy">–</dd><dt>Dessin</dt><dd id="m-des">–</dd><dt>Corps actifs</dt><dd id="m-corps">–</dd><dt>Contraintes</dt><dd id="m-liens">–</dd><dt>Traits d'effets</dt><dd id="m-traits">–</dd><dt>Traits en tout</dt><dd id="m-tout">–</dd><dt>Étoiles + particules + cascade</dt><dd id="m-etoiles">–</dd><dt>Dernier choc</dt><dd id="m-choc">–</dd></dl>
+<div id="lit" role="status"></div></main>
+<script type="module" src="essais.js"></script></body></html>

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1600 1200">
+  <!-- Generator: Adobe Illustrator 30.8.1, SVG Export Plug-In . SVG Version: 2.1.4 Build 1)  -->
+  <g id="calque_repere">
+    <rect id="repere-sombre" width="1600" height="1200" fill="#0e1114"/>
+  </g>
+  <g id="calque_jauge">
+    <path id="cadran" d="M1295,1061.5v37h55c67.1,0,121.5-54.4,121.5-121.5,0-60.25-44.15-111.4-103.75-120.2l-5.4,36.6c41.45,6.1,72.15,41.7,72.15,83.6,0,46.65-37.85,84.5-84.5,84.5h-55Z" fill="none" stroke="#598c36" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    <rect id="fond-vitesse" x="1148" y="903" width="254" height="144" rx="72" ry="72" fill="none" stroke="#0096be" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    <path id="jauge-boost" d="M1307,1080h43c56.9,0,103-46.1,103-103,0-51.05-32-92.5-80-100.5" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+    <circle id="voyant-boost" cx="1323" cy="861" r="19" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  </g>
+  <g id="calque_moteurs">
+    <g id="moteur-gauche-haut">
+      <rect id="corps" x="175.25" y="888.75" width="53.25" height="60" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-1" x1="188.75" y1="903.75" x2="188.75" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-2" x1="201.88" y1="903.75" x2="201.88" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-3" x1="215" y1="903.75" x2="215" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <g id="moteur-gauche-milieu">
+      <rect id="corps1" data-name="corps" x="175.25" y="958.75" width="53.25" height="63.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <circle id="moyeu" cx="201.88" cy="990.62" r="13.5" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <g id="moteur-gauche-bas">
+      <rect id="corps2" data-name="corps" x="175.25" y="1028.75" width="53.25" height="61.5" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="conduit-1" x1="193.25" y1="1043.75" x2="193.25" y2="1075.25" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="conduit-2" x1="210.5" y1="1043.75" x2="210.5" y2="1075.25" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <polygon id="cadre-moteur-gauche" points="165 878.38 236.25 878.38 244.5 886.25 244.5 931.25 240.75 935 240.75 983.75 248.62 992 248.62 1095.5 240 1104.5 161.25 1104.5 152.62 1095.5 152.62 992 160.5 983.75 160.5 935 156.75 931.25 156.75 886.25 165 878.38" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    <g id="moteur-droit-haut">
+      <rect id="corps3" data-name="corps" x="295.25" y="888.75" width="53.25" height="60" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-11" data-name="grille-1" x1="308.75" y1="903.75" x2="308.75" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-21" data-name="grille-2" x1="321.88" y1="903.75" x2="321.88" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="grille-31" data-name="grille-3" x1="335" y1="903.75" x2="335" y2="933.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <g id="moteur-droit-milieu">
+      <rect id="corps4" data-name="corps" x="295.25" y="958.75" width="53.25" height="63.75" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <circle id="moyeu1" data-name="moyeu" cx="321.88" cy="990.62" r="13.5" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <g id="moteur-droit-bas">
+      <rect id="corps5" data-name="corps" x="295.25" y="1028.75" width="53.25" height="61.5" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="conduit-11" data-name="conduit-1" x1="313.25" y1="1043.75" x2="313.25" y2="1075.25" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+      <line id="conduit-21" data-name="conduit-2" x1="330.5" y1="1043.75" x2="330.5" y2="1075.25" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/>
+    </g>
+    <polygon id="cadre-moteur-droit" points="285 878.38 356.25 878.38 364.5 886.25 364.5 931.25 360.75 935 360.75 983.75 368.62 992 368.62 1095.5 360 1104.5 281.25 1104.5 272.62 1095.5 272.62 992 280.5 983.75 280.5 935 276.75 931.25 276.75 886.25 285 878.38" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  </g>
+  <g id="calque_textes">
+    <g id="tour">
+      <polyline id="trait-1" points="166.36 127.83 173.64 119 173.64 172" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-2" x1="220.91" y1="119" x2="199.09" y2="172" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-3" points="231.82 127.83 239.09 119 253.64 119 260.91 127.83 260.91 136.67 253.64 145.5 260.91 154.33 260.91 163.17 253.64 172 239.09 172 231.82 163.17" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-4" x1="253.64" y1="145.5" x2="246.36" y2="145.5" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    </g>
+    <g id="tour-titre">
+      <polyline id="trait-11" data-name="trait-1" points="154.09 204 154.09 234 183.91 234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-21" data-name="trait-2" points="195.09 234 195.09 214 210 204 224.91 214 224.91 234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-31" data-name="trait-3" x1="195.09" y1="224" x2="224.91" y2="224" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-41" data-name="trait-4" points="236.09 234 236.09 204 258.45 204 265.91 209 265.91 214 258.45 219 236.09 219" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    </g>
+    <g id="chrono">
+      <polyline id="trait-12" data-name="trait-1" points="727.27 119 741.82 119 749.09 127.83 749.09 163.17 741.82 172 727.27 172 720 163.17 720 127.83 727.27 119" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-22" data-name="trait-2" points="767.27 119 781.82 119 789.09 127.83 789.09 163.17 781.82 172 767.27 172 760 163.17 760 127.83 767.27 119" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-32" data-name="trait-3" x1="800" y1="172" x2="800" y2="172" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-42" data-name="trait-4" points="818.18 119 832.73 119 840 127.83 840 163.17 832.73 172 818.18 172 810.91 163.17 810.91 127.83 818.18 119" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-5" points="858.18 119 872.73 119 880 127.83 880 163.17 872.73 172 858.18 172 850.91 163.17 850.91 127.83 858.18 119" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    </g>
+    <g id="chrono-titre">
+      <line id="trait-13" data-name="trait-1" x1="738.5" y1="204" x2="768.32" y2="204" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-23" data-name="trait-2" x1="753.41" y1="204" x2="753.41" y2="234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-33" data-name="trait-3" x1="779.5" y1="204" x2="779.5" y2="234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-43" data-name="trait-4" points="790.68 234 790.68 204 805.59 219 820.5 204 820.5 234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-51" data-name="trait-5" points="861.5 204 831.68 204 831.68 234 861.5 234" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-6" x1="831.68" y1="219" x2="854.05" y2="219" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    </g>
+    <g id="place">
+      <polyline id="trait-14" data-name="trait-1" points="1360.91 172 1360.91 119 1339.09 154.33 1368.18 154.33" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-24" data-name="trait-2" x1="1400.91" y1="119" x2="1379.09" y2="172" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-34" data-name="trait-3" points="1433.64 172 1433.64 119 1411.82 154.33 1440.91 154.33" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    </g>
+    <g id="place-titre">
+      <polyline id="trait-15" data-name="trait-1" points="1334.09 234 1334.09 204 1356.45 204 1363.91 209 1363.91 214 1356.45 219 1334.09 219" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-25" data-name="trait-2" points="1382.55 204 1397.45 204 1404.91 209 1404.91 229 1397.45 234 1382.55 234 1375.09 229 1375.09 209 1382.55 204" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-35" data-name="trait-3" points="1445.91 209 1438.45 204 1423.55 204 1416.09 209 1416.09 214 1423.55 219 1438.45 219 1445.91 224 1445.91 229 1438.45 234 1423.55 234 1416.09 229" fill="none" stroke="#ffe100" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    </g>
+    <g id="vitesse">
+      <polyline id="trait-16" data-name="trait-1" points="1198 943.33 1208 927.5 1228 927.5 1238 943.33 1238 959.17 1198 1022.5 1238 1022.5" fill="none" stroke="#00c3fe" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-26" data-name="trait-2" points="1293 943.33 1283 927.5 1263 927.5 1253 943.33 1253 1006.67 1263 1022.5 1283 1022.5 1293 1006.67 1293 990.83 1283 975 1253 975" fill="none" stroke="#00c3fe" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-36" data-name="trait-3" points="1308 927.5 1348 927.5 1318 1022.5" fill="none" stroke="#00c3fe" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+    </g>
+  </g>
+  <g id="calque_messages">
+    <g id="style-petit">
+      <polyline id="trait-17" data-name="trait-1" points="119.05 800 133.95 800 141.41 805 141.41 825 133.95 830 119.05 830 111.59 825 111.59 805 119.05 800" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-27" data-name="trait-2" points="152.59 800 167.5 830 182.41 800" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-37" data-name="trait-3" points="223.41 800 193.59 800 193.59 830 223.41 830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-44" data-name="trait-4" x1="193.59" y1="815" x2="215.95" y2="815" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-52" data-name="trait-5" points="234.59 830 234.59 800 256.95 800 264.41 805 264.41 810 256.95 815 234.59 815" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-61" data-name="trait-6" x1="249.5" y1="815" x2="264.41" y2="830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-7" x1="275.59" y1="800" x2="275.59" y2="830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-8" x1="305.41" y1="800" x2="305.41" y2="830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="trait-9" x1="275.59" y1="815" x2="305.41" y2="815" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="trait-10" points="346.41 800 316.59 800 316.59 830 346.41 830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="uuid-60a7ae6c-cf97-4afc-b11b-4c3278ce8116" data-name="trait-11" x1="316.59" y1="815" x2="338.95" y2="815" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <polyline id="uuid-84451c81-058f-4161-b929-5f28e9d44a1e" data-name="trait-12" points="357.59 830 357.59 810 372.5 800 387.41 810 387.41 830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="uuid-7dafb33b-9c4f-4fcc-a35a-5676b72a8fd2" data-name="trait-13" x1="357.59" y1="820" x2="387.41" y2="820" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="uuid-d8d9df6d-9b4d-4527-86d4-009ba996c6a8" data-name="trait-14" x1="398.59" y1="800" x2="428.41" y2="800" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <line id="uuid-07eeecfc-a606-4683-85bf-8b4b6b6b0b78" data-name="trait-15" x1="413.5" y1="800" x2="413.5" y2="830" fill="none" stroke="#ff8000" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    </g>
+    <g id="style-moyen">
+      <polyline id="trait-18" data-name="trait-1" points="701.82 855.83 709.09 847 709.09 900" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-28" data-name="trait-2" x1="734.55" y1="864.67" x2="734.55" y2="864.67" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-38" data-name="trait-3" x1="734.55" y1="891.17" x2="734.55" y2="891.17" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-45" data-name="trait-4" points="752.73 855.83 760 847 760 900" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-53" data-name="trait-5" points="814.55 855.83 807.27 847 792.73 847 785.45 855.83 785.45 891.17 792.73 900 807.27 900 814.55 891.17 814.55 882.33 807.27 873.5 785.45 873.5" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <line id="trait-62" data-name="trait-6" x1="825.45" y1="900" x2="825.45" y2="900" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-71" data-name="trait-7" points="836.36 855.83 843.64 847 858.18 847 865.45 855.83 865.45 864.67 836.36 900 865.45 900" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      <polyline id="trait-81" data-name="trait-8" points="898.18 900 898.18 847 876.36 882.33 905.45 882.33" fill="none" stroke="#32ff05" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    </g>
+    <g id="style-grand">
+      <polyline id="trait-19" data-name="trait-1" points="629 705 589 705 589 800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <line id="trait-29" data-name="trait-2" x1="589" y1="752.5" x2="619" y2="752.5" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <line id="trait-39" data-name="trait-3" x1="644" y1="705" x2="644" y2="800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-46" data-name="trait-4" points="659 800 659 705 699 800 699 705" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-54" data-name="trait-5" points="714 800 714 736.67 734 705 754 736.67 754 800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <line id="trait-63" data-name="trait-6" x1="714" y1="768.33" x2="754" y2="768.33" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-72" data-name="trait-7" points="769 705 769 800 809 800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-82" data-name="trait-8" points="861 705 861 800 901 800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="trait-91" data-name="trait-9" points="916 800 916 736.67 936 705 956 736.67 956 800" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <line id="trait-101" data-name="trait-10" x1="916" y1="768.33" x2="956" y2="768.33" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+      <polyline id="uuid-20719d91-73e3-48c9-b6a2-289c2aff801b" data-name="trait-11" points="971 800 971 705 1001 705 1011 720.83 1011 736.67 1001 752.5 971 752.5" fill="none" stroke="#ff0" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"/>
+    </g>
+    <g id="decompte">
+      <polyline id="trait-110" data-name="trait-1" points="732.73 400 766.36 350 833.64 350 867.27 400 867.27 450 833.64 500 867.27 550 867.27 600 833.64 650 766.36 650 732.73 600" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+      <line id="trait-210" data-name="trait-2" x1="833.64" y1="500" x2="800" y2="500" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+    </g>
+  </g>
+</svg>

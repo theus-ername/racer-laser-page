@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Racer Helios</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Jeu de course de modules en lignes de couleur, vu derrière ou entre les réacteurs. La personne choisit le dossier du jeu sur son ordinateur, puis un circuit et un pilote, et court au clavier ou à la manette. Rendu vectoriel ou en polygones, effets, réglages de caméra, de couleurs et de densité. Aucun fichier du jeu n'est inclus.">
+<script>try { localStorage.getItem('x'); } catch { const m = new Map(); Object.defineProperty(window, 'localStorage', { value: { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }); }</script>
+<style>
+:root { color-scheme:dark; --bg:#0e1114; --panel:#161b20; --line:#2a323a; --ink:#e6ebef; --dim:#93a0ab; --accent:#ffb454; --ok:#7fd1a0; --bad:#ff7a6b; }
+* { box-sizing: border-box; }
+body { margin:0; height:100vh; display:grid; grid-template-columns: 300px minmax(0,1fr); background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, sans-serif; }
+aside { background:var(--panel); border-right:1px solid var(--line); padding:18px; overflow:auto; display:flex; flex-direction:column; gap:18px; }
+h1 { font-size:17px; margin:0; } h2 { font-size:13px; margin:0 0 8px; color:var(--dim); font-weight:600; }
+p { margin:0; color:var(--dim); } ul { list-style:none; margin:8px 0 0; padding:0; }
+#files li, #people li { display:flex; justify-content:space-between; gap:8px; color:var(--dim); font-size:13px; } #files li.ok, #people li.ok { color:var(--ink); } #files li.ok span:last-child { color:var(--ok); }
+label { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; }
+[hidden] { display:none !important; } label > select { min-width:0; flex:0 1 auto; text-overflow:ellipsis; } label { white-space:nowrap; } aside { overflow-x:hidden; }
+select, button, .pick, #code { font:inherit; color:var(--ink); background:#1f262d; border:1px solid var(--line); border-radius:6px; padding:7px 10px; }
+button, .pick { cursor:pointer; } button:hover:not(:disabled), .pick:hover { border-color:var(--accent); } button:disabled { opacity:.45; cursor:default; }
+button:focus-visible, select:focus-visible, .pick:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+button.main { background:var(--accent); color:#1a1206; border-color:var(--accent); font-weight:600; }
+.row { display:flex; gap:8px; flex-wrap:wrap; } .pick { display:block; text-align:center; margin:0; } .pick input { position:absolute; width:1px; height:1px; opacity:0; }
+#code { width:5.5em; text-transform:uppercase; letter-spacing:.12em; } #roomcode { color:var(--accent); letter-spacing:.12em; } #roomlink { user-select:all; overflow-wrap:anywhere; } #room > * + * { margin-top:8px; } #people .away { opacity:.45; } #rooms li { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; margin:6px 0; }
+.keys { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; font-size:13px; } .keys dt { color:var(--ink); } .keys dd { margin:0; color:var(--dim); }
+main { position:relative; min-width:0; } canvas { position:absolute; inset:0; width:100%; height:100%; display:block; } canvas[hidden] { display:none; }
+#tube { inset:auto 18px 18px auto; width:min(32%,300px); height:auto; aspect-ratio:169/210; border:1px solid var(--line); border-radius:14px; }
+#hud { position:absolute; inset:0; pointer-events:none; } #hud[hidden] { display:none; } #hud svg { width:100%; height:100%; display:block; }
+body.racing { grid-template-columns:minmax(0,1fr); } body.racing aside { display:none; } #resume { display:none; } body:not(.racing) #resume.on { display:block; }
+details { border-top:1px solid var(--line); padding-top:12px; } summary { cursor:pointer; font-weight:600; } details > * + * { margin-top:8px; } details p { font-size:13px; } aside { gap:14px; }
+#keys li { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; margin:3px 0; } #keys button { font-size:12px; padding:3px 8px; } #keys .wait { border-color:var(--accent); color:var(--accent); } a.pick { text-decoration:none; }
+#scopeview { inset:auto auto 18px 18px; width:min(46%,560px); height:auto; aspect-ratio:4/3; border:1px solid var(--line); border-radius:8px; } #hud43 { position:fixed; left:-3000px; top:0; width:800px; height:600px; pointer-events:none; } #scopestate.bad { color:var(--bad); }
+#message { position:absolute; left:0; right:0; top:42%; pointer-events:none; } #message svg { display:block; margin:auto; width:min(94%,720px); fill:none; stroke:#e6eef4; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+#ajouts label.moved span { color:var(--accent); } #allure { margin:2px 0 8px; padding-left:10px; border-left:2px solid var(--line); font-size:13px; } #allure label { margin:3px 0; } #allure span { display:flex; align-items:center; gap:6px; } #allure input { width:92px; accent-color:var(--accent); } #allure output { min-width:3.2em; text-align:right; color:var(--dim); } #allure .moved output { color:var(--accent); }
+#status { min-height:1.4em; } #status.bad { color:var(--bad); } #status.ok { color:var(--ok); }
+dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:22px; width:min(92vw,400px); } dialog::backdrop { background:rgba(0,0,0,.6); } dialog h2 { font-size:17px; color:var(--ink); } dialog .row { margin-top:16px; } dialog label { justify-content:flex-start; margin-top:14px; color:var(--dim); font-size:13px; }
+body.drop main { outline:3px dashed var(--accent); outline-offset:-10px; }
+@media (max-width:760px) { body.racing { grid-template-rows:100vh; } body { grid-template-columns:1fr; grid-template-rows:62vh auto; height:auto; } main { order:-1; } aside { border-right:0; border-top:1px solid var(--line); } }
+
+body { --panel-width:300px; grid-template-columns:minmax(220px,var(--panel-width)) minmax(0,1fr); }
+aside { min-width:0; position:relative; overflow-wrap:anywhere; }
+aside label { white-space:normal; flex-wrap:wrap; }
+aside input[type=number] { width:90px; max-width:100%; min-width:0; }
+.road-spacing { display:flex; flex-direction:column; align-items:stretch; gap:5px; }
+.road-spacing > span { display:flex; gap:10px; align-items:center; min-width:0; }
+#laser-road-spacing { flex:1; min-width:0; width:100%; margin:0; }
+#laser-road-spacing-value { min-width:3em; text-align:right; }
+#panel-resize { position:fixed; z-index:20; top:0; bottom:0; left:calc(var(--panel-width) - 5px); width:10px; cursor:ew-resize; touch-action:none; }
+#panel-resize:hover, #panel-resize:focus-visible { background:#ffb45455; }
+body.panel-right { grid-template-columns:minmax(0,1fr) minmax(220px,var(--panel-width)); }
+body.panel-right aside { grid-column:2; grid-row:1; border-left:1px solid var(--line); border-right:0; }
+body.panel-right main { grid-column:1; grid-row:1; }
+body.panel-right #panel-resize { left:auto; right:calc(var(--panel-width) - 5px); }
+body.racing { grid-template-columns:minmax(0,1fr); }
+body.racing #panel-resize { display:none; }
+body.racing main { grid-column:1; }
+@media(max-width:760px) {
+ body:not(.racing), body.panel-right:not(.racing) { grid-template-columns:minmax(0,1fr); }
+ body.panel-right aside, body.panel-right main { grid-column:1; grid-row:auto; }
+ #panel-resize { display:none; }
+}
+</style>
+</head>
+<body>
+<dialog id="bye" aria-labelledby="byetitle">
+  <h2 id="byetitle"></h2>
+  <p id="byetext"></p>
+  <div class="row"><button id="byekeep" class="main">Oui, garder le jeu</button><button id="byedrop">Non, le supprimer</button></div>
+  <label><input type="checkbox" id="byealways"> Toujours garder sur cet ordinateur</label>
+</dialog>
+<div id="panel-resize" role="separator" aria-label="Largeur du panneau" aria-orientation="vertical" tabindex="0"></div><aside>
+  <header><h1>Racer Helios</h1><button id="panel-dock" type="button">Panneau à droite →</button></header>
+  <button id="resume" class="main">Reprendre</button>
+  <section>
+    <label class="pick">Choisir le dossier du jeu<input id="folder" type="file" webkitdirectory multiple></label>
+    <ul id="files"></ul>
+    <div class="row" style="margin-top:8px"><button id="quit" hidden>Quitter le jeu</button></div>
+  </section>
+  <section>
+    <h2>Course</h2>
+    <h2>Sortie laser · Helios</h2>
+<label>Rendu allégé pour le laser (500 points) <input id="laser-leger" type="checkbox"></label>
+<p>Décoché : tout le détail, pour l'écran, sosci et le Vectrex. Il s'allège tout seul quand Pont Helios est connecté.</p>
+<div class="laser-seul" hidden>
+<label>Points par balayage <input id="laser-points" type="number" min="64" max="4095" value="500"></label>
+<label>Balayages/s <input id="laser-hz" type="number" min="0.1" max="240" step="any" value="40"></label>
+<label>Débit en kpps <input id="laser-kpps" type="number" min="1" max="65.5" step="any" value="20"></label>
+<label class="road-spacing">Espacement des traverses · unités du jeu <span><input id="laser-road-spacing" type="range" min="50" max="1000" step="10" value="200"><output id="laser-road-spacing-value">200</output></span></label>
+<label>Trajet pour vrais miroirs (laser) <input id="laser-miroirs" type="checkbox" checked></label>
+<label>Décor · entrée du prochain passage <input id="laser-porte" type="checkbox" checked></label>
+<label>Décor · ligne de crête (essai) <input id="laser-crete" type="checkbox"></label>
+<label>Décor · relief du terrain (essai) <input id="laser-relief" type="checkbox" checked></label>
+<label>Source laser <select id="laser-source"><option value="roadpods" selected>Route praticable et pods</option><option value="scene">Pod et décor</option><option value="decor">Décor seul</option></select></label><label>Mouvement XY <select id="laser-motion"><option value="line">Continu</option><option value="hold">Par paliers</option></select></label><label>Tracé <select id="laser-view"><option value="scene">Banc vectoriel</option><option value="signal">Flux XYRVB · traits</option><option value="points">Flux XYRVB · points</option></select></label>
+</div>
+<div class="row laser-seul" hidden><button id="laser-preset">1 000 pts · 20 Hz</button><button id="laser-fast">500 pts · 40 Hz</button></div>
+<div class="row"><button id="laser20">Connecter à Pont Helios</button></div>
+<div class="row" style="margin-top:6px"><button id="laser-audio" title="Les mêmes points en son, X Y rouge vert bleu sur BlackHole 16ch, pour un oscilloscope">Sortie audio (oscilloscope)</button></div>
+<p id="laser-budget" class="laser-seul" aria-live="polite" hidden></p>
+<p id="laser-status" role="status">Sortie arrêtée</p>
+<label>Circuit <select id="track"></select></label>
+    <label>Pod <select id="hull"><option value="0">1</option></select></label>
+    <label>Concurrents <select id="racers"><option>1</option><option>2</option><option>4</option><option>8</option><option selected>12</option></select></label>
+    <label>Rivaux <select id="rivals"><option value="0">Faciles</option><option value="1" selected>Comme dans le jeu</option><option value="2">Rapides</option><option value="3">Kamikazes</option></select></label>
+    <div id="allure">
+      <label title="Leur vitesse, par rapport à celle du jeu">Vitesse <span><input type="range" data-allure="0" min="40" max="160" step="5" aria-label="Vitesse des rivaux"><output></output></span></label>
+      <label title="Comme ils accélèrent quand ils sont derrière, et attendent quand ils sont devant. 0 % : chacun à son allure">Rattrapage <span><input type="range" data-allure="1" min="0" max="200" step="10" aria-label="Rattrapage des rivaux"><output></output></span></label>
+      <label title="La distance qu’ils gardent entre eux. 0 % : en peloton">Écart entre eux <span><input type="range" data-allure="2" min="0" max="300" step="10" aria-label="Écart entre les rivaux"><output></output></span></label>
+    </div>
+    <label>Tours <select id="laps"><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Pilote <select id="driver"><option value="0">Moi</option><option value="1">IA</option></select></label>
+    <div class="row" style="margin-top:10px"><button id="start" class="main" disabled>Lancer la course</button></div>
+    <p id="status" role="status" style="margin-top:10px"></p>
+  </section>
+  <details>
+    <summary>À plusieurs</summary>
+    <div id="outside">
+      <p id="roomhelp">De 2 à 12 joueurs. Chacun vient avec le pod choisi plus haut.</p>
+      <div class="row" style="margin-top:8px"><button id="create" disabled>Créer une salle</button></div>
+      <label style="margin-top:8px">Code <span class="row"><input id="code" maxlength="5" size="6" autocomplete="off" spellcheck="false" aria-label="Code de la salle"><button id="join" disabled>Rejoindre</button></span></label>
+      <p id="waiting" style="margin-top:12px" hidden></p>
+      <ul id="rooms"></ul>
+    </div>
+    <div id="room" hidden>
+      <p>Salle <strong id="roomcode"></strong></p>
+      <p id="roomlink"></p>
+      <label>Mon pod <select id="mypod"></select></label>
+      <ul id="people"></ul>
+      <p id="plan"></p>
+      <p id="roomstate" role="status"></p>
+      <div class="row" style="margin-top:8px"><button id="launch" class="main" hidden>Lancer la course</button><button id="copy">Copier le lien</button><button id="leave">Quitter</button></div>
+    </div>
+  </details>
+  <details>
+    <summary>Image</summary>
+    <label>Rendu <select id="style"><option value="vecteur">Vectoriel</option><option value="polygones">Polygones</option><option value="plan">Plan</option></select></label>
+    <label>Caméra <select id="camera"><option value="1">1 · 3e personne, près</option><option value="4">2 · Entre les réacteurs</option><option value="5">3 · Au ras du sol</option><option value="2">4 · 3e personne, loin</option><option value="haut">5 · Vue relevée (ajout)</option><option value="libre">6 · Pilote automatique, vue libre (ajout)</option></select></label>
+    <label>Pilote automatique <input type="checkbox" id="autopilote"></label>
+    <label>Champ de vision, vue libre <span class="cote"><input type="range" id="champ" min="18" max="130" value="100"><output>100°</output></span></label>
+    <label>Réacteurs <select id="ecart"><option value="jeu">écartés comme dans le jeu</option><option value="modele">serrés comme dans tes fichiers</option></select></label>
+    <label>Repères de conduite <input type="checkbox" id="aids"></label>
+    <label>Effets <select id="effets"><option value="aucun">Aucun</option><option value="leger">Légers</option><option value="normal">Normaux</option><option value="dense">Denses</option></select></label>
+    <label>Zone d’arrivée <select id="arrivee"><option value="aucune">Vide, comme dans le jeu</option><option value="legere">Quelques personnages</option><option value="animee">Animée</option><option value="foule">Foule</option></select></label>
+    <label>Horizon et repères au sol <input type="checkbox" id="horizon"></label>
+    <label>Numéros des joueurs <input type="checkbox" id="numeros"></label>
+    <p>En course : touches 1 à 6 pour la caméra. La 6 confie le pod au pilote automatique : flèches ou souris tenue pour tourner autour et descendre jusque sous le pod, accélérer et freiner ou la molette pour la distance, O et P (ou Maj et la molette) pour élargir ou resserrer le champ de vision, I pour le remettre comme dans le jeu, N pour suivre le pilote suivant. Les touches 1 à 5 changent de caméra et laissent le pilote automatique conduire ; 6 depuis la vue libre, ou la case « Pilote automatique », rend la main. « Changer de caméra » fait défiler les quatre premières, comme dans le jeu. F2 change de rendu, F6 affiche ou masque les numéros.</p>
+    <p id="rythme"></p>
+  </details>
+  <details>
+    <summary>Son</summary>
+    <label>Son de course <input type="checkbox" id="sonon" checked></label>
+    <label>Volume <input type="range" id="sonvol" min="0" max="100" value="70"><output></output></label>
+    <label>Voix des rivaux <input type="range" id="sonvoix" min="0" max="150" value="100"><output></output></label>
+    <label>Sortie stéréo avec un rendu externe <select id="sonout"><option value="">Haut-parleurs intégrés</option></select></label>
+    <p id="sonstate" role="status"></p>
+    <div class="row" style="margin-top:8px"><button id="sonnames" hidden>Reconnaître les sorties</button></div>
+    <p id="sonfiles"></p>
+    <p>À l'écran seul, le son sort toujours par les haut-parleurs de l'ordinateur. Dès que sosci ou le Vectrex reçoit l'image, il passe sur la sortie choisie ici, jamais sur celle du tracé. F7 coupe ou remet le son.</p>
+  </details>
+  <details>
+    <summary>Étoiles, particules et flammes</summary>
+    <div id="ajouts"></div>
+    <p>À 0, l’effet est coupé. Double clic sur un curseur : valeur de départ. Les mêmes choix que dans le <a href="essais.html">banc de contrôle</a>, où l'on peut aussi essayer explosions et collisions.</p>
+  </details>
+  <details>
+    <summary>Couleurs des effets</summary>
+    <div id="couleurs"></div>
+    <div class="row" style="margin-top:8px"><button id="couleursreset">Couleurs de départ</button></div>
+  </details>
+  <details>
+    <summary>Essais</summary>
+    <label>Vitesse du temps <select id="ralenti"><option value="1">Normale</option><option value=".25">Ralenti 1/4</option><option value=".08">Ralenti 1/12</option></select></label>
+    <p>En course seul. Ces boutons changent la course.</p>
+    <div class="row" style="margin-top:8px"><button data-essai="2">Perdre le réacteur gauche</button><button data-essai="1">Perdre le droit</button></div>
+    <div class="row" style="margin-top:8px"><button data-essai="3,1">Feu à gauche</button><button data-essai="3,4">Feu à droite</button><button data-essai="4">Éteindre</button></div>
+    <div class="row" style="margin-top:8px"><button data-essai="8,1">Décrocher le câble droit</button><button data-essai="8,2">Le gauche</button><button data-essai="9">Abîmer un moteur</button></div>
+    <p id="essaistate" role="status"></p>
+    <p><a href="essais.html">Ouvrir le banc de contrôle</a> : un réglage par effet, gardé pour la course. Sans fichier du jeu.</p>
+  </details>
+  <details>
+    <summary>Commandes</summary>
+    <p id="keysfrom"></p>
+    <ul id="keys"></ul>
+    <label>Souris <input type="checkbox" id="mouse"></label>
+    <p id="pad"></p>
+    <div class="row" style="margin-top:8px"><button id="keysreset">Touches d'origine</button></div>
+  </details>
+  <details>
+    <summary>Interface</summary>
+    <label>Position en course <select id="repere"><option value="2">Carte large</option><option value="3">Carte proche</option><option value="0">Échelle des rivaux</option><option value="1">Tour de l'écran</option><option value="4">Aucune</option></select></label>
+    <p>F4 change l'affichage de position, comme dans le jeu. Le dessin se modifie dans Illustrator : garde les noms des objets.</p>
+    <div class="row" style="margin-top:8px"><a class="pick" href="interface.svg" download="interface.svg">Télécharger le modèle</a><label class="pick">Charger mon SVG<input id="hudfile" type="file" accept=".svg,image/svg+xml"></label><button id="hudreset">Interface d'origine</button></div>
+    <p id="hudstate" role="status" style="margin-top:8px"></p>
+  </details>
+  <details>
+    <summary>sosci</summary>
+    <label>Aperçu <input type="checkbox" id="scope"></label>
+    <label>Avec l'interface <input type="checkbox" id="scopehud" checked></label>
+    <label>Canaux <select id="scopemode"><option value="">X Y R V B, 5 canaux</option><option value="mono">X Y Z, 3 canaux</option></select></label>
+    <label>Taille <input type="range" id="scopesize" min="20" max="98" value="96"></label>
+    <label>Sortie <select id="scopeout"><option value="">BlackHole 16ch</option></select></label>
+    <div class="row" style="margin-top:8px"><button id="scopesend">Envoyer à sosci</button></div>
+    <p id="scopestate" role="status"></p>
+    <p id="scopestats"></p>
+    <p>1 X, 2 Y, 3 rouge, 4 vert, 5 bleu. Dans sosci : entrée BlackHole 16ch, canaux 1 à 5 cochés. La couleur s'active seule.</p>
+    <p><strong>Frame Rate sur 60</strong> dans les réglages d'enregistrement de sosci. À 30, il superpose deux instants du jeu : l'image se dédouble et saccade.</p>
+  </details>
+  <details>
+    <summary>Vectrex</summary>
+    <label>Aperçu du faisceau <input type="checkbox" id="beam"></label>
+    <p id="beamstats"></p>
+    <div class="row" style="margin-top:8px"><button id="send" disabled>Envoyer au banc</button></div>
+    <p id="benchstate" role="status" style="margin-top:8px"></p>
+  </details>
+  <details>
+    <summary>Contrôle</summary>
+    <p>Rejoue un tour d'IA et le compare à la référence.</p>
+    <div class="row" style="margin-top:8px"><button id="check" disabled>Auto-contrôle</button></div>
+  </details>
+  <p id="origine" style="margin-top:16px">Aucun fichier du jeu n'est ici : la page lit ta copie sur ton ordinateur et n'envoie rien. Moteur repris de <a href="https://github.com/tim-tim707/SW_RACER_RE">SW_RACER_RE</a>, licence AGPL-3.0. <a href="code-source.tar.gz" download>Code source</a>.</p>
+</aside>
+<main><canvas id="gl" hidden></canvas><canvas id="vec" hidden></canvas><canvas id="view"></canvas><canvas id="tube" hidden aria-label="Ce que le Vectrex dessinera"></canvas><canvas id="laser-preview" hidden aria-label="Aperçu du flux XYRVB" style="pointer-events:none;background:#050608"></canvas><canvas id="scopeview" hidden aria-label="Ce que sosci reçoit"></canvas><div id="hud" hidden></div><div id="hud43" aria-hidden="true"></div><div id="message" role="status"></div></main>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module" src="app.js"></script>
+<script type="module" src="./panel-layout.js"></script></body>
+</html>

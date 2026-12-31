@@ -1,0 +1,18 @@
+// The three signs the game counts down with, traced from the player's own sprite file: nothing of them is stored here.
+const FIRST = 19; // sprites « symbol 1 » to « symbol 3 »
+export function signs(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); return [1, 2, 3].map(n => {
+    const at = v.getUint32(4 + (FIRST + n - 1) * 4), W = v.getUint16(at), H = v.getUint16(at + 2), pages = v.getUint16(at + 12); if (v.getUint8(at + 4) !== 4 || v.getUint8(at + 5) !== 0 || W > 256 || H > 256) throw new Error('signe inattendu'); const m = new Float32Array((W + 2) * (H + 2)), w = W + 2; // 4 bits of light per point, in strips, with a dark rim added
+    let x0 = 0, y0 = 0; for (let p = 0; p < pages; p++) { const pw = v.getUint16(at + 20 + p * 8), ph = v.getUint16(at + 22 + p * 8), data = at + v.getUint32(at + 24 + p * 8), row = Math.ceil(pw / 16) * 8; for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const b = v.getUint8(data + (ph - 1 - y) * row + (x >> 1)); /* each strip is kept bottom row first */ if (y0 + y < H && x0 + x < W) m[(y0 + y + 1) * w + x0 + x + 1] = (x & 1 ? b & 15 : b >> 4) / 15; } x0 += pw; if (x0 >= W) { x0 = 0; y0 += ph; } }
+    return outline(m, w, H + 2).map(r => r.map(([x, y]) => [(x - .5) / W - .5, (y - .5) / H - .5])); }); // -.5 to .5 across the sprite, y down
+}
+// Where the light crosses one half, as closed runs; then only the corners are kept.
+export function outline(m, w, h, level = .5) {
+  const next = new Map(), key = (x, y) => Math.round(x * 512) * 1e6 + Math.round(y * 512), cut = (a, b) => (level - a) / (b - a), add = (p, q) => next.set(key(...p), [p, q]);
+  for (let y = 0; y + 1 < h; y++) for (let x = 0; x + 1 < w; x++) { const a = m[y * w + x], b = m[y * w + x + 1], c = m[(y + 1) * w + x + 1], d = m[(y + 1) * w + x], T = () => [x + cut(a, b), y], R = () => [x + 1, y + cut(b, c)], B = () => [x + cut(d, c), y + 1], L = () => [x, y + cut(a, d)]; switch ((a > level) | (b > level) << 1 | (c > level) << 2 | (d > level) << 3) { case 1: add(L(), T()); break; case 2: add(T(), R()); break; case 3: add(L(), R()); break; case 4: add(R(), B()); break; case 5: add(L(), T()); add(R(), B()); break; case 6: add(T(), B()); break; case 7: add(L(), B()); break; case 8: add(B(), L()); break; case 9: add(B(), T()); break; case 10: add(T(), R()); add(B(), L()); break; case 11: add(B(), R()); break; case 12: add(R(), L()); break; case 13: add(R(), T()); break; case 14: add(T(), L()); break; } }
+  const out = []; while (next.size) { const [k0, [p0]] = next.entries().next().value, run = [p0]; let k = k0; for (;;) { const e = next.get(k); if (!e) break; next.delete(k); run.push(e[1]); k = key(...e[1]); if (k === k0) break; } if (run.length > 12) out.push(corners(run, .85)); } return out;
+}
+function corners(run, eps) { // closed: cut at the two points furthest apart, then simplified on each side
+  const p = run.slice(0, -1), n = p.length; let far = 0, a = 0, b = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = (p[i][0] - p[j][0]) ** 2 + (p[i][1] - p[j][1]) ** 2; if (d > far) { far = d; a = i; b = j; } } const arc = (i, j) => { const r = [p[i]]; while (i !== j) { i = (i + 1) % n; r.push(p[i]); } return r; };
+  const slim = q => { if (q.length < 3) return q; const [x0, y0] = q[0], [x1, y1] = q.at(-1), l = Math.hypot(x1 - x0, y1 - y0) || 1; let most = eps, k = -1; for (let i = 1; i < q.length - 1; i++) { const d = Math.abs((q[i][0] - x0) * (y1 - y0) - (q[i][1] - y0) * (x1 - x0)) / l; if (d > most) { most = d; k = i; } } return k < 0 ? [q[0], q.at(-1)] : [...slim(q.slice(0, k + 1)).slice(0, -1), ...slim(q.slice(k))]; }; return [...slim(arc(a, b)).slice(0, -1), ...slim(arc(b, a))];
+}

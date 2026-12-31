@@ -1,0 +1,7 @@
+// Small things shared by the effects.
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
+export const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }, noise = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return (hash(i + k * 57.3) * (1 - u) + hash(i + 1 + k * 57.3) * u) * 2 - 1; }; // smooth, from -1 to 1
+export const STILL = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); // whoever asked for less motion
+// From one colour to another around the wheel, the short way: it stays vivid, where a plain mix of blue and red goes through grey; and a little paler midway, for pure blue and violet hardly show.
+const wheel = c => { const M = Math.max(...c), m = Math.min(...c), d = M - m; return [d < .02 ? null : ((M === c[0] ? (c[1] - c[2]) / d : M === c[1] ? 2 + (c[2] - c[0]) / d : 4 + (c[0] - c[1]) / d) + 6) % 6, M ? d / M : 0, M]; };
+export const hue = (a, b, t) => { if (t <= 0) return a; if (t >= 1) return b; const A = wheel(a), B = wheel(b), p = A[0] ?? B[0] ?? 0, q = B[0] ?? p, h = p + ((q - p + 9) % 6 - 3) * t, s = A[1] + (B[1] - A[1]) * t, v = A[2] + (B[2] - A[2]) * t; return [5, 3, 1].map(n => { const k = (n + h + 6) % 6; const c = v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); return c + (v - c) * .28 * Math.sin(Math.PI * t); }); };

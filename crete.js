@@ -1,0 +1,12 @@
+// The place in one gesture: the line where the world stops and the sky begins. No wall, rock or tower is drawn for itself; together they are one silhouette, cut into a few strokes.
+// Read from the depth picture (1/distance, 0 for the sky), so it needs nothing from a track and holds for all of them. Under a roof there is no sky, and no line.
+import { thin } from './contours.js';
+export function skylineOf({ depth: D, g: { W, H, tall } }, { step = 6, grain = .011, least = .14, floor = null, near = 260 } = {}) { // near: what stands closer is not the horizon but a wall going by; it leaves a gap
+  const N = Math.floor((W - 1) / step) + 1, top = new Float32Array(N).fill(-1), far = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i * step; let y = 0; if (D[x] > 0) continue; /* a wall that goes beyond the picture has no crest */ while (y < H && !(D[y * W + x] > 0)) y += 4; if (y >= H) continue; while (y > 0 && D[(y - 1) * W + x] > 0) y--; const z = D[Math.min(H - 1, y + 1) * W + x]; if (z * near * .6 > 1 || y < H * .03) continue; top[i] = y; far[i] = z; }
+  // One lonely column is a grain of the picture, not a tower.
+  const line = Array.from(top); for (let i = 1; i < N - 1; i++) if (top[i] >= 0 && top[i - 1] >= 0 && top[i + 1] >= 0) line[i] = [top[i - 1], top[i], top[i + 1]].sort((a, b) => a - b)[1];
+  const runs = []; let run = null; for (let i = 0; i < N; i++) { if (line[i] < 0) { run = null; continue; } const p = [i * step * 2 / W - 1, (1 - line[i] * 2 / H) * tall]; if (floor && floor(p)) { run = null; continue; } if (run && Math.abs(line[i] - line[i - 1]) > H * .035 && Math.max(far[i], far[i - 1]) > 1.6 * Math.min(far[i], far[i - 1])) run = null; /* from one range to another behind it: two lines */ if (!run) runs.push(run = { p: [], d: 0 }); run.p.push(p); run.d += far[i]; }
+  // In a canyon only a slit of sky is left: that is no landscape. It fades as the open part of the picture closes.
+  const open = Math.max(0, Math.min(1, (runs.reduce((t, r) => t + r.p.length, 0) / N - .28) / .25)); if (open < .1) return [];
+  return runs.map(r => ({ open, d: r.p.length / Math.max(r.d, 1e-6), p: thin(r.p, grain) })).map(r => ({ ...r, soft: Math.max(0, Math.min(1, (r.d - near * .7) / (near * .7))), long: r.p.reduce((l, v, i) => i ? l + Math.hypot(v[0] - r.p[i - 1][0], v[1] - r.p[i - 1][1]) : 0, 0) })).map(r => ({ ...r, soft: r.soft * Math.max(0, Math.min(1, (r.long - least) / least)) })).filter(r => r.soft > .06); // a rock that comes near, or a shred of the line, fades: nothing here appears at once
+}

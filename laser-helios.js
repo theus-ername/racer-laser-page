@@ -1,0 +1,290 @@
+import { wear, SET, save } from './reglages.js';
+import { planLaser } from './laser-plan.js';
+import { rgb } from './vector.js';
+import { follow } from './suite.js';
+import { light } from './xyrgb.js';
+import { light as light_, setLight } from './mode.js';
+import { Beat } from './cadence.js';
+import { Pont, launch, allowed } from './pont.js';
+import { Film, between } from './glisse.js';
+import { memories } from './calme.js';
+import { tone } from './lumiere.js';
+
+if (!localStorage.getItem('laser-effects-restored-v1')) {
+  for (const kind of ['flammes','feu','laterale','arcs']) wear(kind,'jeu');
+  for(const kind of ['flammes','boost','arcs','feu']) for(const key of ['taux','intensite','taille']) if(SET[kind] && SET[kind][key]===0) SET[kind][key]=1;
+  save(); localStorage.setItem('laser-effects-restored-v1','1');
+}
+const $ = id => document.getElementById(id);
+const button = $('laser20');
+const status = $('laser-status');
+const budget = $('laser-budget');
+const pointInput = $('laser-points');
+const hzInput = $('laser-hz');
+const rateInput = $('laser-kpps');
+const view = $('laser-view');
+const source = $('laser-source');
+const spacing = $('laser-road-spacing');
+if(spacing) spacing.oninput = () => {
+  $('laser-road-spacing-value').textContent = spacing.value;
+  seen = null;
+};
+const motion = $('laser-motion');
+const canvas = $('laser-preview');
+const g = canvas.getContext('2d');
+const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
+const clip = (value, min, max) => Math.min(max, Math.max(min, value));
+let config = { pps: 20000, points: 500 };
+let context, node, latest, seen, running = false, sweep;
+let plannedAt=0, measuredHz=0, lastReport=0;
+const beat = new Beat(), film = new Film(), steady = memories();
+
+const timingIds = ['laser-corner', 'laser-endpoint', 'laser-blank-before', 'laser-blank-after'];
+function timing() {
+  // Mirrors have a mass: short even steps in the dark, a wait at sharp corners only, no dark where two lines touch. Counted in time, so it holds at any rate.
+  if ($('laser-miroirs')?.checked) { const k = config.pps / 20000, n = v => Math.max(1, Math.round(v * k)); return { real: true, jump: .11 / k, blankBefore: n(1), blankAfter: n(1), corner: n(2), endpoint: 0 }; }
+  return Object.fromEntries(['corner', 'endpoint', 'blankBefore', 'blankAfter'].map((key, i) => [key, clip(Math.round(($(timingIds[i]) ? $(timingIds[i]).valueAsNumber : [0,0,2,1][i]) || 0), 0, 12)]));
+}
+for (const id of timingIds) if ($(id)) $(id).onchange = () => { seen = sweep = null; report(); };
+if ($('laser-miroirs')) $('laser-miroirs').onchange = () => { seen = sweep = null; report(); };
+if ($('laser-clean')) $('laser-clean').onclick = () => {
+  [1, 0, 2, 1].forEach((value, i) => $(timingIds[i]).value = value);
+  preset(500);
+};
+let replay, samples;
+if ($('laser-ab')) $('laser-ab').onclick = () => {
+  if (!node) { $('ab-state').textContent = 'Connecte une sortie avant le test.'; return; }
+  $('laser-clean').click();
+  motion.value = 'line';
+  $('lancer').click();
+  samples = [[],[]];
+  replay = null;
+  $('ab-state').textContent = 'Enregistrement du choc…';
+};
+function report() {
+  const { pps, points } = config;
+  const stats = sweep ? ` · images calculées ${format.format(measuredHz)} Hz · ${sweep.lines}/${sweep.offered} traits · ${sweep.lit} points allumés · ${sweep.groups.join(' · ')}` : '';
+  if ($('laser-timing')) $('laser-timing').textContent = `1 point = ${format.format(1000000 / pps)} µs · dwell inclus dans les ${points} points${sweep ? ` · ${sweep.dwell} points de dwell · ${Math.round(sweep.dark * 100)} % de déplacements éteints` : ''}`;
+  budget.textContent = `${format.format(pps / points)} balayages/s × ${points} points = ${format.format(pps / 1000)} kpps${stats}`;
+}
+
+function configure(points, request) {
+  points = Math.round(clip(points, 64, 4095));
+  const pps = Math.round(clip(request, 1000, Math.min(65500, points * 240)));
+  config = { points, pps };
+  pointInput.value = points;
+  hzInput.value = Number((pps / points).toFixed(6));
+  rateInput.value = pps / 1000;
+  seen = sweep = null;
+  latest = 0;
+  report();
+}
+pointInput.onchange = () => {
+  const points = Math.round(clip(pointInput.valueAsNumber || config.points, 64, 4095));
+  configure(points, config.pps);
+};
+hzInput.onchange = () => configure(config.points, config.points * (hzInput.valueAsNumber || config.pps / config.points));
+rateInput.onchange = () => configure(config.points, rateInput.valueAsNumber * 1000 || config.pps);
+function preset(points) {
+  configure(points, 20000);
+  view.value = 'signal';
+  view.onchange();
+}
+$('laser-preset').onclick = () => preset(1000);
+$('laser-fast').onclick = () => preset(500);
+view.onchange = () => {
+  canvas.hidden = view.value === 'scene';
+  draw();
+};
+if (source) source.onchange = () => { seen = null; };
+if (motion) motion.onchange = () => { seen = null; };
+report();
+
+async function stop() {
+  const active = context;
+  context = node = null;
+  seen = null;
+  if (active) await active.close();
+}
+
+const other = $('laser-audio'); let direct = false;
+const labels = () => { button.textContent = context && direct ? 'Couper la liaison Helios' : 'Connecter à Pont Helios'; if (other) other.textContent = context && !direct ? 'Arrêter la sortie audio' : 'Sortie audio (oscilloscope)'; };
+const told = m => { status.textContent = `Pont Helios relié · ${m.helios ? 'boîtier Helios branché' : 'boîtier Helios non branché'} · laser ${m.laser ? 'ALLUMÉ' : 'éteint'}`; };
+async function helios() { // straight to the app that holds the laser; if it is not open, it is asked to open, and waited for
+  const pont = new Pont({ started: (at, now) => beat.started(at, now), state: told, closed: () => { context = node = null; seen = null; setLight(false); labels(); status.textContent = 'Pont Helios s’est fermé.'; } });
+  const may = await allowed(); if (may === 'denied') throw new Error('Le navigateur bloque l’accès à Pont Helios. Autorise le réseau local pour cette page, à gauche de l’adresse, puis réessaie.'); if (may === 'prompt') status.textContent = 'Le navigateur demande l’accès à ton ordinateur : accepte, c’est pour joindre Pont Helios.';
+  try { await pont.open(may === 'prompt' ? 45000 : 1500); } catch { status.textContent = 'Ouverture de Pont Helios…'; launch(); let ok = false; for (let k = 0; k < 16 && !ok; k++) { await new Promise(r => setTimeout(r, 700)); try { await pont.open(1200); ok = true; } catch {} } if (!ok) throw new Error('Pont Helios ne répond pas. Ouvre l’app, puis réessaie.'); }
+  setLight(true); beat.reset(); node = { port: pont }; context = { state: 'running', close: () => pont.close() }; seen = null; direct = true; labels(); told({ helios: false, laser: false });
+}
+const toggle = want => async () => { // want: the direct link, or the sound; pressing the one in use stops it, pressing the other changes over
+  if (running) return; running = true;
+  try { const same = context && direct === want; if (context) await stop(); direct = want; labels(); if (same) { setLight(false); status.textContent = 'Sortie arrêtée'; return; } await (want ? helios() : sound()); }
+  catch (e) { await stop(); labels(); status.textContent = e.message; } finally { running = false; }
+};
+async function sound() { // the same points as sound, for an oscilloscope
+    let devices = await navigator.mediaDevices.enumerateDevices();
+    if (!devices.some(d => d.label)) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      devices = await navigator.mediaDevices.enumerateDevices();
+    }
+    const sink = devices.find(d => d.kind === 'audiooutput' && /blackhole.*16/i.test(d.label) && d.deviceId !== 'default');
+    if (!sink) throw new Error('Sortie BlackHole 16ch introuvable.');
+    context = new AudioContext({ sinkId: sink.deviceId });
+    const output = context.destination;
+    if (output.maxChannelCount < 5) throw new Error('Il faut cinq canaux discrets.');
+    output.channelCount = Math.min(16, output.maxChannelCount);
+    output.channelCountMode = 'explicit';
+    output.channelInterpretation = 'discrete';
+    await context.audioWorklet.addModule('./laser-audio-worklet.js');
+    node = new AudioWorkletNode(context, 'laser-audio', {
+      numberOfInputs: 0, outputChannelCount: [output.channelCount], channelInterpretation: 'discrete',
+    });
+    beat.reset(); node.port.onmessage = ({ data }) => beat.started(data * 1000, performance.now());
+    node.connect(output);
+    await context.resume();
+    seen = null;
+    direct = false; setLight(true); labels();
+    status.textContent = `BlackHole 16ch · XYRVB sur 1–5 · audio à ${context.sampleRate / 1000} kHz`;
+}
+if ($('laser-leger')) $('laser-leger').onchange = () => { seen = null; document.querySelectorAll('.laser-seul').forEach(e => { e.hidden = !light_(); }); }; $('laser-leger')?.onchange();
+button.onclick = toggle(true); if (other) other.onclick = toggle(false);
+
+// Keep the preview alive when the renderer reuses a frame or Chrome throttles it.
+setInterval(() => {
+  if (!context || !node || !sweep || samples || replay) return;
+  if (context.state === 'suspended') context.resume().catch(()=>{});
+  node.port.postMessage({points:sweep.out,pps:config.pps,continuous:motion?.value==='line'});
+},100);
+function isLit(frame, k) {
+  return frame[k + 2] + frame[k + 3] + frame[k + 4] > 0;
+}
+
+function draw() {
+  if (canvas.hidden) return;
+  const dpr = devicePixelRatio || 1;
+  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if (!w || !h) return;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  g.clearRect(0, 0, w, h);
+  if (!sweep) return;
+  const data = sweep.out;
+  const scale = Math.min(w, h) / 2;
+  const x = k => w / 2 + data[k] * scale;
+  const y = k => h / 2 - data[k + 1] * scale;
+  const dots = view.value === 'points';
+  g.lineWidth = dpr;
+  g.lineCap = 'round';
+  for (let k = 0; k < data.length; k += 5) {
+    if (!isLit(data, k)) continue;
+    const c = `rgb(${data.subarray(k + 2, k + 5).map(v => 255 * clip(v, 0, 1)).join(',')})`;
+    if (dots || k < 5 || !isLit(data, k - 5)) {
+      g.fillStyle = c;
+      g.fillRect(x(k) - dpr / 2, y(k) - dpr / 2, dpr, dpr);
+    } else {
+      g.strokeStyle = c;
+      g.beginPath();
+      g.moveTo(x(k - 5), y(k - 5));
+      g.lineTo(x(k), y(k));
+      g.stroke();
+    }
+  }
+}
+
+export const heliosLaser = {
+  beat,
+  get display() { return !light_() || !['roadpods', 'decor'].includes(source?.value); }, // is the display sent with the picture
+  lock(locked) {
+    for (const id of ['laser-points', 'laser-hz', 'laser-kpps', 'laser-preset', 'laser-fast', 'laser-clean', ...timingIds]) {
+      const control = $(id);
+      if (control) control.disabled = locked;
+    }
+  },
+  update(frame, hud = [], gone = []) {
+    if (!frame) {
+      if (seen) node?.port.postMessage(null);
+      latest = seen = sweep = null;
+      draw();
+      return;
+    }
+    if (source && !light_()) { if (sweep) { if (seen) node?.port.postMessage(null); latest = seen = sweep = null; draw(); } return; } // the full drawing is not for a laser: nothing to plan
+    const now = performance.now();
+    const { pps, points } = config;
+    const fresh = film.add(frame, now, f => f.view ? { ...f, strokes: steady.pass(f.strokes, f.view) } : f); // each step of the race, kept with its time
+    if (seen === frame && !fresh && now - film.seen > 100) return; // nothing moves any more
+    if (!samples && !beat.due(now, 1000 * points / pps, !!node)) return; // one picture for each sweep, always as old when its sweep starts: the world then moves on evenly
+    latest = now;
+    seen = frame;
+    const roadOnly = source?.value === 'roadpods';
+    const shot = samples ? null : film.at(beat.aim ?? now - 12), base = shot ? shot.now : frame;
+    const roadFrame = roadOnly ? {...base,strokes:base.strokes.filter(s =>
+      /^pod\/(?:[0-9]|1[01])$/.test(s.group) ||
+      s.group==='rive' && s.longitudinal!==false ||
+      s.group==='laser-traverse' || s.group==='laser-porte' || s.group==='laser-crete' || s.group==='loin' && s.crest || s.group==='laser-relief' || s.group==='laser-danger' || s.group==='laser-mur' || s.group==='laser-objet' || s.group==='fx'
+    )} : base;
+    if (shot?.then) roadFrame.strokes = between(shot.then.strokes.filter(s => s.group !== 'fx'), roadFrame.strokes, shot.f); // the picture of the very moment of this sweep
+    const selected = source?.value === 'decor'
+      ? roadFrame.strokes.filter(s => !s.group.startsWith('pod/') && s.group !== 'fx')
+      : roadFrame.strokes.filter(line => !gone.length || !line.group.startsWith('pod/') || !gone[Number(line.group.split('/')[1])]);
+    // Fixed framing prevents the scene from zooming every time an effect or rival enters.
+    const extent = source ? 4/3 : 1;
+    const strokes = selected.map(s => ({
+      ...s, outline: s.outline || /^pod\/\d+\/b/.test(s.id || ''), p: extent > 1 ? s.p.map(([x, y]) => [x / extent, y / extent]) : s.p, c: rgb(s), i: s.cable ? Math.max(.85, light(s)) : light(s),
+      priority: /^pod\/\d+\/b/.test(s.id || '') ? 10000 : source?.value === 'scene'
+        ? (s.priority || 0) + (s.group.startsWith('pod/') ? 1 : 0)
+        : s.group?.startsWith('pod/') ? 2 : s.group === 'fx' ? 1 : 0,
+    }));
+    if (source?.value !== 'decor' && !roadOnly) {
+      for (const line of hud) {
+        if (!line.p || line.p.length < 2) continue;
+        strokes.push({ p: line.p, c: line.c || [1, 1, 1], i: line.i ?? 1, priority: 1, category: 'interface' });
+      }
+    }
+    for (let i = 0; i < selected.length; i++) {
+      const id = Number(selected[i].group.split('/')[1]);
+      if (selected[i].group.startsWith('pod/') && id >= 12) {
+        strokes[i].category = 'débris';
+        strokes[i].priority = 1;
+        continue;
+      }
+      strokes[i].category = selected[i].group === 'fx' ? 'effets' : selected[i].group.startsWith('pod/') ? 'véhicule' : 'décor';
+    }
+    if ($('laser-miroirs')?.checked) for (const l of strokes) if (l.group) Object.assign(l, tone(l)); // one scale of light for the laser
+    { // a line that was not there comes up in a tenth of a second
+      const old = sweep?.path, at = follow(strokes, old); strokes.forEach((l, i) => { l.born = at[i] >= 0 ? old[at[i]].born ?? now - 200 : old ? now : now - 200; const up = Math.min(1, .3 + (now - l.born) / 130); l.i = (l.i ?? 1) * up; if (l.level !== undefined) l.level *= up; }); }
+    sweep = planLaser(strokes, points, {...timing(), previous:sweep?.selected, order:sweep?.path, pace:sweep?.step});
+    if (gone[0]) sweep.groups.push('après destruction · silhouettes ' + sweep.selected.filter(l=>l.category==='véhicule').length + ' · traits de débris ' + sweep.selected.filter(l=>l.category==='débris').length);
+    const data = sweep.out;
+    for (const k of [0, data.length - 5]) data.fill(0, k + 2, k + 5);
+    sweep.lit = 0;
+    for (let i = 0; i < data.length; i += 5) sweep.lit += Number(isLit(data, i));
+    if(plannedAt) measuredHz=measuredHz ? measuredHz*.9 + 1000/(now-plannedAt)*.1 : 1000/(now-plannedAt);
+    plannedAt=now;
+    if(now-lastReport>250){report();lastReport=now;}
+    draw();
+    if (samples) {
+      for (const corner of [0,1]) {
+        const r = planLaser(strokes,500,{corner,endpoint:0,blankBefore:2,blankAfter:1});
+        r.out.fill(0,2497);
+        samples[corner].push(r);
+      }
+      if (samples[0].length === 100) {
+        const buffer = new Float32Array(230*2500);
+        samples.forEach((list,k)=>list.forEach((r,i)=>buffer.set(r.out,(i+(k?130:20))*2500)));
+        node.port.postMessage({points:buffer,pps:20000,continuous:true});
+        replay = now;
+        samples = null;
+      }
+    }
+    if (replay !== null && replay !== undefined) {
+      const t = (now-replay)/1000;
+      $('ab-state').textContent = t>=11.5 ? 'Comparaison terminée' : t%5.75 < .5 || (t%5.75>=3 && t%5.75<3.25) ? 'Repère noir' : t%5.75<3 ? 'Sans dwell' : 'Avec dwell';
+      if (t<11.5) return;
+      replay = null;
+    }
+    node?.port.postMessage({ points: data, pps, continuous: motion?.value === 'line' });
+  },
+};
