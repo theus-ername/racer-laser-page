@@ -38,7 +38,7 @@ const canvas = $('laser-preview');
 const ahead = $('laser-anticipe'), mirrors = () => ahead && $('laser-miroirs')?.checked !== false && motion?.value === 'line' && +ahead.value >= .8 ? +ahead.value * 1000 : 0;
 if (ahead) { const kept = parseFloat(localStorage.getItem('laser-anticipe')); if (kept >= +ahead.min && kept <= +ahead.max) ahead.value = kept; const tell = () => { ahead.nextElementSibling.textContent = mirrors() ? `${(+ahead.value).toFixed(1).replace('.', ',')} kHz` : 'non'; }; ahead.oninput = () => { localStorage.setItem('laser-anticipe', ahead.value); tell(); }; for (const e of [motion, $('laser-miroirs')]) e?.addEventListener('change', tell); tell(); }
 // The sweep as it must leave: for a laser, ahead of its mirrors; for an oscilloscope, which has none, as it is. The same sweep is worked out once.
-function leaving(s) { const band = direct ? mirrors() : 0, pps = pace(); if (!band) return s.out; if (s.sentFor !== band || s.sentAt !== pps) { s.sent = forMirrors(s.out, pps, { band }); s.sentFor = band; s.sentAt = pps; } return s.sent; }
+function leaving(s) { const band = direct ? mirrors() : 0, pps = pace(); if (!band) return s.out; if (s.sentFor !== band || s.sentAt !== pps) { s.sent = forMirrors(s.out, pps, { band, even: charted ? 0 : .4 /* corners, where the beam slows down, must not shine */ }); s.sentFor = band; s.sentAt = pps; } return s.sent; }
 // The test chart (mire.js) takes the place of the race for as long as it is asked for.
 let charted = false; const pace = () => charted ? RATE : config.pps, chartButton = $('laser-mire');
 function showChart(on) {
@@ -56,6 +56,11 @@ let plannedAt=0, measuredHz=0, lastReport=0;
 let direct = false, echo = null; // the link in use is Pont Helios, not the sound; the last picture it sent back
 const beat = new Beat(), film = new Film(), steady = memories();
 
+// Pictures a second for the laser. The lines stay those chosen for the usual sweep; with fewer pictures they are drawn more slowly, which mirrors follow better, and the eye sees the picture beat more.
+const rhythm = $('laser-images'), span = () => Math.min(4095, Math.round(hosted ? Math.max(config.points, config.pps / hosted) : config.points * (+rhythm?.value || 1)));
+// Pont Helios has the last word, when it is recent enough to have one: the pictures a second are set there, next to the laser, and followed here as they change.
+let hosted = 0; function host(images) { const v = direct && images >= 20 && images <= 60 ? images : 0; if (v === hosted) return; hosted = v; if (rhythm) { rhythm.disabled = !!v; rhythm.nextElementSibling.textContent = v ? `${Math.round(v)} par seconde, réglé dans Pont Helios` : ''; } seen = null; if (!v || performance.now() - lastReport > 250) { lastReport = performance.now(); report(); } }
+if (rhythm) { const kept = localStorage.getItem('laser-images'); if ([...rhythm.options].some(o => o.value === kept)) rhythm.value = kept; rhythm.onchange = () => { localStorage.setItem('laser-images', rhythm.value); rhythm.blur(); seen = null; report(); }; }
 const timingIds = ['laser-corner', 'laser-endpoint', 'laser-blank-before', 'laser-blank-after'];
 function timing() {
   // Mirrors have a mass: short even steps in the dark, a wait at sharp corners only, no dark where two lines touch. Counted in time, so it holds at any rate.
@@ -82,7 +87,7 @@ function report() {
   const { pps, points } = config;
   const stats = sweep ? ` · images calculées ${format.format(measuredHz)} Hz · ${sweep.lines}/${sweep.offered} traits · ${sweep.lit} points allumés · ${sweep.groups.join(' · ')}` : '';
   if ($('laser-timing')) $('laser-timing').textContent = `1 point = ${format.format(1000000 / pps)} µs · dwell inclus dans les ${points} points${sweep ? ` · ${sweep.dwell} points de dwell · ${Math.round(sweep.dark * 100)} % de déplacements éteints` : ''}`;
-  budget.textContent = `${format.format(pps / points)} balayages/s × ${points} points = ${format.format(pps / 1000)} kpps${stats}`;
+  budget.textContent = `${format.format(pps / span())} balayages/s × ${span()} points = ${format.format(pps / 1000)} kpps${stats}`;
 }
 
 function configure(points, request) {
@@ -126,24 +131,35 @@ report();
 
 async function stop() {
   const active = context;
-  context = node = null;
+  host(0); context = node = null;
   seen = null; echo = null;
   if (active) await active.close();
   frame();
 }
 
 const other = $('laser-audio');
-const labels = () => { button.textContent = context && direct ? 'Couper la liaison Helios' : 'Connecter à Pont Helios'; if (other) other.textContent = context && !direct ? 'Arrêter la sortie audio' : 'Signal laser en audio XYRVB'; };
-const told = m => { status.textContent = `Pont Helios relié${m.apercu === undefined ? ' (ancienne version, sans aperçu ni Syphon)' : ''} · ${m.helios ? 'boîtier Helios branché' : 'boîtier Helios non branché'} · laser ${m.laser ? 'ALLUMÉ' : 'éteint'}`; };
-async function helios() { // straight to the app that holds the laser; if it is not open, it is asked to open, and waited for
-  const pont = new Pont({ started: (at, now) => beat.started(at, now), state: told, picture: b => { const k = seenBy(b); if (k) { echo = { ...k, at: performance.now() }; draw(); } }, closed: () => { context = node = null; seen = null; echo = null; labels(); frame(); status.textContent = 'Pont Helios s’est fermé.'; } });
+const labels = () => { button.textContent = waiting ? 'Ne plus attendre Pont Helios' : context && direct ? 'Couper la liaison Helios' : 'Connecter à Pont Helios'; if (other) other.textContent = context && !direct ? 'Arrêter la sortie audio' : 'Signal laser en audio XYRVB'; };
+const told = m => { host(m.images); status.textContent = `Pont Helios relié${m.apercu === undefined ? ' (ancienne version, sans aperçu ni Syphon)' : ''} · ${m.helios ? 'boîtier Helios branché' : 'boîtier Helios non branché'} · laser ${m.laser ? 'ALLUMÉ' : 'éteint'}`; };
+// The link was there and the app went away, closed or restarted: the page looks for it again by itself, every two seconds, until it is back or the button is pressed. The app always starts with the laser out, and lighting it is done there.
+let waiting = 0; const KEPT = 'pont-relie';
+function await_() {
+  const mine = waiting = Date.now(); status.textContent = 'Pont Helios s’est fermé. Je le relie dès qu’il revient.'; labels();
+  (async () => { while (waiting === mine) { await new Promise(r => setTimeout(r, 2000)); if (waiting !== mine) return; if (running || context) continue; running = true; try { await helios(true); waiting = 0; labels(); } catch { } finally { running = false; } } })();
+}
+async function helios(quiet = false) { // straight to the app that holds the laser; if it is not open, it is asked to open, and waited for
+  const pont = new Pont({ started: (at, now) => beat.started(at, now), state: told, picture: b => { const k = seenBy(b); if (k) { echo = { ...k, at: performance.now() }; draw(); } }, closed: () => { host(0); context = node = null; seen = null; echo = null; labels(); frame(); await_(); } });
+  if (quiet) { if (await allowed() !== 'granted') throw new Error('pas encore permis'); await pont.open(1200); return linked(pont); }
   const may = await allowed(); if (may === 'denied') throw new Error('Le navigateur bloque l’accès à Pont Helios. Autorise le réseau local pour cette page, à gauche de l’adresse, puis réessaie.'); if (may === 'prompt') status.textContent = 'Le navigateur demande l’accès à ton ordinateur : accepte, c’est pour joindre Pont Helios.';
   try { await pont.open(may === 'prompt' ? 45000 : 1500); } catch { status.textContent = 'Ouverture de Pont Helios…'; launch(); let ok = false; for (let k = 0; k < 16 && !ok; k++) { await new Promise(r => setTimeout(r, 700)); try { await pont.open(1200); ok = true; } catch {} } if (!ok) throw new Error('Pont Helios ne répond pas. Ouvre l’app, puis réessaie.'); }
-  if (!laserProfile()) setProfile('duo'); beat.reset(); node = { port: pont }; context = { state: 'running', close: () => pont.close() }; seen = null; direct = true; labels(); frame(); told({ helios: false, laser: false, apercu: 0 });
+  linked(pont);
+}
+function linked(pont) {
+  sessionStorage.setItem(KEPT, '1'); if (!laserProfile()) setProfile('duo'); beat.reset(); node = { port: pont }; context = { state: 'running', close: () => pont.close() }; seen = null; direct = true; labels(); frame(); told({ helios: false, laser: false, apercu: 0 });
 }
 const toggle = want => async () => { // want: the direct link, or the sound; pressing the one in use stops it, pressing the other changes over
+  if (waiting) { waiting = 0; sessionStorage.removeItem(KEPT); labels(); status.textContent = 'Je n’attends plus Pont Helios.'; if (want) return; }
   if (running) return; running = true;
-  try { const same = context && direct === want; if (context) await stop(); direct = want; labels(); if (same) { status.textContent = 'Sortie arrêtée'; return; } await (want ? helios() : sound()); }
+  try { const same = context && direct === want; if (context) await stop(); direct = want; labels(); if (same) { sessionStorage.removeItem(KEPT); status.textContent = 'Sortie arrêtée'; return; } await (want ? helios() : sound()); }
   catch (e) { await stop(); labels(); status.textContent = e.message; } finally { running = false; }
 };
 async function sound() { // the same points as sound, for an oscilloscope
@@ -179,6 +195,7 @@ if ($('profil')) {
   box.addEventListener('change', async () => { localStorage.setItem('profil', profile()); seen = null; show(); if (!laserProfile() && context && !running) { running = true; try { await stop(); labels(); status.textContent = 'Sortie arrêtée'; } finally { running = false; } } frame(); });
   show(); frame();
 }
+if (sessionStorage.getItem(KEPT)) { direct = true; await_(); status.textContent = 'Je relie Pont Helios…'; } // the page was only reloaded
 button.onclick = toggle(true); if (other) other.onclick = toggle(false);
 
 // Keep the beam alive when the renderer reuses a frame or Chrome throttles it. A hidden page has its own timers slowed down to one a second, and Pont Helios goes dark after a quarter of a second
@@ -217,7 +234,7 @@ function draw() {
   // Lines of one colour and one light are one path: a sweep has some thirty of them. A screen shows a half value as a fifth of the light, a laser as a half: the values are bent back.
   const ink = k => `rgb(${[2, 3, 4].map(c => Math.round(255 * clip(data[k + c], 0, 1) ** .4545)).join(',')})`, runs = [];
   for (let k = 0; k < n; k += 5) {
-    if (!isLit(data, k)) continue;
+    if (!isLit(data, k) || charted && !isLit(data, (k + n - 5) % n)) continue; // the dashes of the chart stand where the laser lights them: between two lit points
     const c = ink(k), last = runs.at(-1), from = Math.max(0, k - 5); // the colour of a point is there while the mirrors go to it
     if (dots) { g.fillStyle = c; g.fillRect(x(k) - thick * .6, y(k) - thick * .6, thick * 1.2, thick * 1.2); }
     else if (last && last.end === k - 5) { if (last.c === c) { last.path.lineTo(x(k), y(k)); last.end = k; } else { const path = new Path2D(); path.moveTo(x(k - 5), y(k - 5)); path.lineTo(x(k), y(k)); runs.push({ c, end: k, path }); } }
@@ -233,7 +250,7 @@ const rounds = new Rounds(); let planner = null, asked = 0, busy_ = false, next_
 if (source && typeof Worker === 'function') try { planner = new Worker(new URL('./laser-planner.js', import.meta.url), { type: 'module' }); planner.onmessage = ({ data: m }) => { busy_ = false; const n = next_; next_ = null; if (n) hand(n); if (m.n > clean) given(m.sweep); }; planner.onerror = e => { console.error('tour laser', e.message); planner = null; busy_ = false; next_ = null; }; } catch { planner = null; }
 const hand = m => { busy_ = true; planner.postMessage(m); };
 function ask(strokes, now, gone) {
-  const m = { n: ++asked, strokes, points: config.points, timing: timing(), now, fresh: !sweep };
+  const m = { n: ++asked, strokes, points: config.points, stretch: span(), timing: timing(), now, fresh: !sweep };
   if (!planner) return given(rounds.next(strokes, m), gone);
   if (busy_) { m.fresh ||= !!next_?.fresh; next_ = m; } else hand(m);
 }
@@ -280,7 +297,7 @@ export const heliosLaser = {
     const { pps, points } = config;
     const fresh = film.add(frame, now, f => f.view ? { ...f, strokes: steady.pass(f.strokes, f.view) } : f); // each step of the race, kept with its time
     if (seen === frame && !fresh && now - film.seen > 100) return; // nothing moves any more
-    if (!samples && !beat.due(now, 1000 * points / pps, !!node)) return; // one picture for each sweep, always as old when its sweep starts: the world then moves on evenly
+    if (!samples && !beat.due(now, 1000 * span() / pps, !!node)) return; // one picture for each sweep, always as old when its sweep starts: the world then moves on evenly
     latest = now;
     seen = frame;
     const roadOnly = source?.value === 'roadpods';
