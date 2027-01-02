@@ -11,9 +11,9 @@ function play(u, n, pps, w, late, y) { // where the mirrors are, `late` seconds 
 }
 // out: x y r g b for each point, one sweep. band: what the mirrors can follow, in Hz. Answers a new sweep of the same length; the one given is left alone.
 export function forMirrors(out, pps, { band = 2200, rounds = 6, gain = .7, far = .15 } = {}) {
-  const n = out.length / 5; if (n < 8 || !(band > 0)) return out; const w = 2 * Math.PI * band, late = lag(band), want = new Float64Array(n * 2), u = new Float64Array(n * 2), y = new Float64Array(n * 2), lit = new Uint8Array(n);
+  const n = out.length / 5; if (n < 8 || !(band > 0)) return out; const w = 2 * Math.PI * band, s = Math.round(lag(band) * pps), late = s / pps, /* colours move by whole points: the path makes up for the rest */ want = new Float64Array(n * 2), u = new Float64Array(n * 2), y = new Float64Array(n * 2), lit = new Uint8Array(n);
   for (let i = 0; i < n; i++) { want[i * 2] = u[i * 2] = out[i * 5]; want[i * 2 + 1] = u[i * 2 + 1] = out[i * 5 + 1]; lit[i] = out[i * 5 + 2] + out[i * 5 + 3] + out[i * 5 + 4] > 0 ? 1 : 0; }
   for (let r = 0; r < rounds; r++) { play(u, n, pps, w, late, y);
     for (let i = 0; i < n; i++) { const g = gain * (lit[i] || lit[(i + 1) % n] ? 1 : .5); /* in the dark only the arrival counts */ for (const c of [0, 1]) { const q = i * 2 + c, p = want[q]; u[q] = Math.max(-1, Math.min(1, Math.max(p - far, Math.min(p + far, u[q] + g * (p - y[q]))))); } } }
-  const res = new Float32Array(out.length), s = Math.round(late * pps); for (let i = 0; i < n; i++) { const c = (i - s % n + n) % n; res[i * 5] = u[i * 2]; res[i * 5 + 1] = u[i * 2 + 1]; for (let k = 2; k < 5; k++) res[i * 5 + k] = out[c * 5 + k]; } return res;
+  const res = new Float32Array(out.length); for (let i = 0; i < n; i++) { const c = (i - s % n + n) % n; res[i * 5] = u[i * 2]; res[i * 5 + 1] = u[i * 2 + 1]; for (let k = 2; k < 5; k++) res[i * 5 + k] = out[c * 5 + k]; } return res;
 }

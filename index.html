@@ -133,6 +133,8 @@ body.racing main { grid-column:1; }
 <label class="road-spacing">Espacement des traverses · unités du jeu <span><input id="laser-road-spacing" type="range" min="50" max="1000" step="10" value="200"><output id="laser-road-spacing-value">200</output></span></label>
 <label>Trajet pour vrais miroirs (laser) <input id="laser-miroirs" type="checkbox" checked></label>
 <label title="Corrige ce qui part vers le laser pour que ses miroirs, qui arrivent en retard, finissent sur le bon dessin. Pars de la droite et descends doucement : trop bas, les angles débordent. Laisse « Retard couleur » à 0 dans Pont Helios.">Anticiper les miroirs <span><input id="laser-anticipe" type="range" min="0.7" max="5" step="0.1" value="2.2"><output></output></span></label>
+<div class="row" style="margin-top:6px"><button id="laser-mire">Mire de calibrage</button></div>
+<p id="laser-mire-aide" hidden>Sur le mur, deux rangées de tirets. Bouge « Anticiper les miroirs » jusqu'à ce que les tirets du haut soient juste au-dessus de ceux du bas : le curseur est réglé sur ton laser. Garde la taille d'image du jeu. Pour la photo : mets d'abord le curseur tout à gauche, et un temps de pose d'au moins 1/10 s.</p>
 <label>Décor · entrée du prochain passage <input id="laser-porte" type="checkbox" checked></label>
 <label>Décor · ligne de crête (essai) <input id="laser-crete" type="checkbox"></label>
 <label>Décor · relief du terrain (essai) <input id="laser-relief" type="checkbox" checked></label>

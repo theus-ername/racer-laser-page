@@ -11,6 +11,7 @@ import { memories } from './calme.js';
 import { tone } from './lumiere.js';
 import { roadScene } from './laser-scene.js';
 import { forMirrors } from './miroirs.js';
+import { chart, RATE } from './mire.js';
 
 if (!localStorage.getItem('laser-effects-restored-v1')) {
   for (const kind of ['flammes','feu','laterale','arcs']) wear(kind,'jeu');
@@ -37,7 +38,15 @@ const canvas = $('laser-preview');
 const ahead = $('laser-anticipe'), mirrors = () => ahead && $('laser-miroirs')?.checked !== false && motion?.value === 'line' && +ahead.value >= .8 ? +ahead.value * 1000 : 0;
 if (ahead) { const kept = parseFloat(localStorage.getItem('laser-anticipe')); if (kept >= +ahead.min && kept <= +ahead.max) ahead.value = kept; const tell = () => { ahead.nextElementSibling.textContent = mirrors() ? `${(+ahead.value).toFixed(1).replace('.', ',')} kHz` : 'non'; }; ahead.oninput = () => { localStorage.setItem('laser-anticipe', ahead.value); tell(); }; for (const e of [motion, $('laser-miroirs')]) e?.addEventListener('change', tell); tell(); }
 // The sweep as it must leave: for a laser, ahead of its mirrors; for an oscilloscope, which has none, as it is. The same sweep is worked out once.
-function leaving(s) { const band = direct ? mirrors() : 0; if (!band) return s.out; if (s.sentFor !== band || s.sentAt !== config.pps) { s.sent = forMirrors(s.out, config.pps, { band }); s.sentFor = band; s.sentAt = config.pps; } return s.sent; }
+function leaving(s) { const band = direct ? mirrors() : 0, pps = pace(); if (!band) return s.out; if (s.sentFor !== band || s.sentAt !== pps) { s.sent = forMirrors(s.out, pps, { band }); s.sentFor = band; s.sentAt = pps; } return s.sent; }
+// The test chart (mire.js) takes the place of the race for as long as it is asked for.
+let charted = false; const pace = () => charted ? RATE : config.pps, chartButton = $('laser-mire');
+function showChart(on) {
+  charted = on; chartButton.textContent = on ? 'Revenir au jeu' : 'Mire de calibrage'; $('laser-mire-aide').hidden = !on; clean = asked; next_ = null; seen = latest = null;
+  sweep = null; if (on) { const out = chart(); let lit = 0; for (let i = 0; i < out.length; i += 5) lit += Number(out[i + 2] + out[i + 3] + out[i + 4] > 0); sweep = { out, selected: [], groups: ['mire'], lines: 11, offered: 11, lit, dwell: 0, dark: 1 - lit / (out.length / 5), step: .02 }; } else node?.port.postMessage(null);
+  keepAlive(); draw();
+}
+if (chartButton) chartButton.onclick = () => { chartButton.blur(); showChart(!charted); };
 const g = canvas.getContext('2d');
 const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const clip = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -175,9 +184,10 @@ button.onclick = toggle(true); if (other) other.onclick = toggle(false);
 // Keep the beam alive when the renderer reuses a frame or Chrome throttles it. A hidden page has its own timers slowed down to one a second, and Pont Helios goes dark after a quarter of a second
 // without a sweep: the laser would blink. The timer of a worker keeps its pace; the last picture then stays still on the wall until the page is seen again.
 const keepAlive = () => {
+  if (charted && !sweep) return showChart(true); // a setting was changed under it
   if (!context || !node || !sweep || samples || replay) return;
   if (context.state === 'suspended') context.resume().catch(()=>{});
-  node.port.postMessage({points:leaving(sweep),pps:config.pps,continuous:motion?.value==='line'});
+  node.port.postMessage({points:leaving(sweep),pps:pace(),continuous:motion?.value==='line'});
 };
 try {
   const pulse = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
@@ -228,6 +238,7 @@ function ask(strokes, now, gone) {
   if (busy_) { m.fresh ||= !!next_?.fresh; next_ = m; } else hand(m);
 }
 function given(s, gone = []) {
+  if (charted) return;
   sweep = s; const now = performance.now();
   if (gone[0]) sweep.groups.push('après destruction · silhouettes ' + sweep.selected.filter(l=>l.category==='véhicule').length + ' · traits de débris ' + sweep.selected.filter(l=>l.category==='débris').length);
   if(plannedAt) measuredHz=measuredHz ? measuredHz*.9 + 1000/(now-plannedAt)*.1 : 1000/(now-plannedAt);
@@ -257,6 +268,7 @@ export const heliosLaser = {
     }
   },
   update(frame, hud = [], gone = []) {
+    if (charted) return;
     if (!frame) {
       if (seen) node?.port.postMessage(null);
       latest = seen = sweep = null; clean = asked; next_ = null;
