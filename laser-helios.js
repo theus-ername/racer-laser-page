@@ -10,6 +10,7 @@ import { Film, between } from './glisse.js';
 import { memories } from './calme.js';
 import { tone } from './lumiere.js';
 import { roadScene } from './laser-scene.js';
+import { forMirrors } from './miroirs.js';
 
 if (!localStorage.getItem('laser-effects-restored-v1')) {
   for (const kind of ['flammes','feu','laterale','arcs']) wear(kind,'jeu');
@@ -32,6 +33,11 @@ if(spacing) spacing.oninput = () => {
 };
 const motion = $('laser-motion');
 const canvas = $('laser-preview');
+// How fast the mirrors of the projector are thought to be, in kHz; at the far left, nothing is corrected. Too slow a guess spoils the picture, too fast a one only corrects less: it starts on the safe side.
+const ahead = $('laser-anticipe'), mirrors = () => ahead && $('laser-miroirs')?.checked !== false && motion?.value === 'line' && +ahead.value >= .8 ? +ahead.value * 1000 : 0;
+if (ahead) { const kept = parseFloat(localStorage.getItem('laser-anticipe')); if (kept >= +ahead.min && kept <= +ahead.max) ahead.value = kept; const tell = () => { ahead.nextElementSibling.textContent = mirrors() ? `${(+ahead.value).toFixed(1).replace('.', ',')} kHz` : 'non'; }; ahead.oninput = () => { localStorage.setItem('laser-anticipe', ahead.value); tell(); }; for (const e of [motion, $('laser-miroirs')]) e?.addEventListener('change', tell); tell(); }
+// The sweep as it must leave: for a laser, ahead of its mirrors; for an oscilloscope, which has none, as it is. The same sweep is worked out once.
+function leaving(s) { const band = direct ? mirrors() : 0; if (!band) return s.out; if (s.sentFor !== band || s.sentAt !== config.pps) { s.sent = forMirrors(s.out, config.pps, { band }); s.sentFor = band; s.sentAt = config.pps; } return s.sent; }
 const g = canvas.getContext('2d');
 const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const clip = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -171,7 +177,7 @@ button.onclick = toggle(true); if (other) other.onclick = toggle(false);
 const keepAlive = () => {
   if (!context || !node || !sweep || samples || replay) return;
   if (context.state === 'suspended') context.resume().catch(()=>{});
-  node.port.postMessage({points:sweep.out,pps:config.pps,continuous:motion?.value==='line'});
+  node.port.postMessage({points:leaving(sweep),pps:config.pps,continuous:motion?.value==='line'});
 };
 try {
   const pulse = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
@@ -193,7 +199,7 @@ function draw() {
   g.clearRect(0, 0, w, h);
   if (!sweep) return;
   // What Pont Helios says it sends to the laser, as long as it says so; else what is worked out here.
-  const back = echo && performance.now() - echo.at < 250, data = back ? echo.out : sweep.out;
+  const back = echo && !mirrors() /* corrected for the mirrors, what leaves is no longer the drawing one will see */ && performance.now() - echo.at < 250, data = back ? echo.out : sweep.out;
   const scale = source ? Math.min(w / 2 / .765, h / 2 / .58) : Math.min(w, h) / 2; // the race fills three quarters of the field of the laser
   const x = k => w / 2 + data[k] * scale;
   const y = k => h / 2 - data[k + 1] * scale;
@@ -234,7 +240,7 @@ function given(s, gone = []) {
       if (t<11.5) return;
       replay = null;
     }
-  node?.port.postMessage({ points: sweep.out, pps: config.pps, continuous: motion?.value === 'line' });
+  node?.port.postMessage({ points: leaving(sweep), pps: config.pps, continuous: motion?.value === 'line' });
 }
 
 export const heliosLaser = {
