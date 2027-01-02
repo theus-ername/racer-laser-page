@@ -166,12 +166,17 @@ if ($('profil')) {
 }
 button.onclick = toggle(true); if (other) other.onclick = toggle(false);
 
-// Keep the preview alive when the renderer reuses a frame or Chrome throttles it.
-setInterval(() => {
+// Keep the beam alive when the renderer reuses a frame or Chrome throttles it. A hidden page has its own timers slowed down to one a second, and Pont Helios goes dark after a quarter of a second
+// without a sweep: the laser would blink. The timer of a worker keeps its pace; the last picture then stays still on the wall until the page is seen again.
+const keepAlive = () => {
   if (!context || !node || !sweep || samples || replay) return;
   if (context.state === 'suspended') context.resume().catch(()=>{});
   node.port.postMessage({points:sweep.out,pps:config.pps,continuous:motion?.value==='line'});
-},100);
+};
+try {
+  const pulse = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
+  pulse.onmessage = keepAlive; pulse.onerror = () => { pulse.terminate(); setInterval(keepAlive, 100); };
+} catch { setInterval(keepAlive, 100); }
 function isLit(frame, k) {
   return frame[k + 2] + frame[k + 3] + frame[k + 4] > 0;
 }
